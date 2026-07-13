@@ -1,11 +1,10 @@
 package dev.overgrown.aspectslib.resonance;
 
 import dev.overgrown.aspectslib.aspects.data.AspectData;
-import net.minecraft.util.Identifier;
-
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.resources.ResourceLocation;
 
 public class ResonanceCalculator {
     public static ResonanceResult calculate(AspectData data) {
@@ -13,10 +12,10 @@ public class ResonanceCalculator {
         double amplificationFactor = 1.0;
         double barrierCost = 0;
 
-        Map<Identifier, Integer> aspects = data.getMap();
+        Map<ResourceLocation, Integer> aspects = data.getMap();
 
-        for (Map.Entry<Identifier, Integer> entry : aspects.entrySet()) {
-            Identifier aspectId = entry.getKey();
+        for (Map.Entry<ResourceLocation, Integer> entry : aspects.entrySet()) {
+            ResourceLocation aspectId = entry.getKey();
             int amount = entry.getValue();
 
             // Get all resonance relationships for this aspect
@@ -28,7 +27,7 @@ public class ResonanceCalculator {
                 if (resonance == null) continue;
 
                 // Find the other aspect in the pair
-                Identifier otherId = resonance.aspect1().equals(aspectId) ?
+                ResourceLocation otherId = resonance.aspect1().equals(aspectId) ?
                         resonance.aspect2() : resonance.aspect1();
 
                 if (aspects.containsKey(otherId)) {

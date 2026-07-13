@@ -7,9 +7,9 @@ import dev.overgrown.thaumaturge.spell.input.ComboPattern;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.util.Identifier;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * C2S packet for gauntlet combo casting.
@@ -17,7 +17,7 @@ import net.minecraft.util.Identifier;
  */
 public final class GauntletCastPackets {
 
-    public static final Identifier GAUNTLET_CAST = Thaumaturge.identifier("gauntlet_cast");
+    public static final ResourceLocation GAUNTLET_CAST = Thaumaturge.identifier("gauntlet_cast");
 
     private GauntletCastPackets() {}
 
@@ -25,7 +25,7 @@ public final class GauntletCastPackets {
      * Client-side: sends the completed combo's slot index to the server.
      */
     public static void sendCast(int slotIndex) {
-        PacketByteBuf buf = PacketByteBufs.create();
+        FriendlyByteBuf buf = PacketByteBufs.create();
         buf.writeVarInt(slotIndex);
         ClientPlayNetworking.send(GAUNTLET_CAST, buf);
     }
@@ -38,7 +38,7 @@ public final class GauntletCastPackets {
             int slotIndex = buf.readVarInt();
 
             server.execute(() -> {
-                ItemStack stack = player.getMainHandStack();
+                ItemStack stack = player.getMainHandItem();
                 if (!(stack.getItem() instanceof ResonanceGauntletItem gauntlet)) return;
 
                 // Validate slot index

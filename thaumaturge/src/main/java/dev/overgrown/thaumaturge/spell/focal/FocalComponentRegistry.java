@@ -2,9 +2,8 @@ package dev.overgrown.thaumaturge.spell.focal;
 
 import dev.overgrown.aspectslib.AspectsLib;
 import dev.overgrown.thaumaturge.Thaumaturge;
-import net.minecraft.util.Identifier;
-
 import java.util.*;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Registry of all spell components available in the Focal Manipulator.
@@ -12,7 +11,7 @@ import java.util.*;
  */
 public final class FocalComponentRegistry {
 
-    private static final Map<Identifier, SpellComponentDefinition> REGISTRY = new LinkedHashMap<>();
+    private static final Map<ResourceLocation, SpellComponentDefinition> REGISTRY = new LinkedHashMap<>();
 
     private FocalComponentRegistry() {}
 
@@ -24,7 +23,7 @@ public final class FocalComponentRegistry {
         REGISTRY.put(def.id(), def);
     }
 
-    public static SpellComponentDefinition get(Identifier id) {
+    public static SpellComponentDefinition get(ResourceLocation id) {
         return REGISTRY.get(id);
     }
 
@@ -41,7 +40,7 @@ public final class FocalComponentRegistry {
     }
 
     /** Root definition (always present at top of spell tree) */
-    public static final Identifier ROOT_ID = Thaumaturge.identifier("root");
+    public static final ResourceLocation ROOT_ID = Thaumaturge.identifier("root");
 
     /** Common socket sets */
     private static final Set<Socket> ROOT_PROVIDES = Set.of(Socket.TARGET, Socket.TRAJECTORY);
@@ -160,7 +159,7 @@ public final class FocalComponentRegistry {
         Thaumaturge.LOGGER.info("Registered {} focal components", REGISTRY.size());
     }
 
-    private static Identifier focalIcon(String iconName) {
+    private static ResourceLocation focalIcon(String iconName) {
         return Thaumaturge.identifier("textures/gui/focal_manipulator/" + iconName + ".png");
     }
 

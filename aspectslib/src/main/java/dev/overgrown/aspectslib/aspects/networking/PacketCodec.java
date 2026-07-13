@@ -1,7 +1,7 @@
 package dev.overgrown.aspectslib.aspects.networking;
 
 import dev.overgrown.aspectslib.aspects.data.Aspect;
-import net.minecraft.network.PacketByteBuf;
+import net.minecraft.network.FriendlyByteBuf;
 
 /**
  * Simple packet serialization interface for 1.20.1 compatibility.
@@ -31,12 +31,12 @@ public interface PacketCodec<T> {
      * @param buf The packet buffer to read from
      * @return The decoded value
      */
-    T decode(PacketByteBuf buf);
+    T decode(FriendlyByteBuf buf);
 
     /**
      * Encodes a value to the buffer
      * @param buf The packet buffer to write to
      * @param value The value to encode
      */
-    void encode(PacketByteBuf buf, T value);
+    void encode(FriendlyByteBuf buf, T value);
 }

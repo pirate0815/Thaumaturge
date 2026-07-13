@@ -1,15 +1,14 @@
 package dev.overgrown.aspectslib.spell;
 
 import dev.overgrown.aspectslib.spell.modifier.SpellModifier;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-
 import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * {@code SpellContext} holds all the dynamic information about a single spell cast.
@@ -32,11 +31,11 @@ import java.util.*;
 public final class SpellContext {
 
     // Core immutable fields
-    private final ServerWorld world;
+    private final ServerLevel world;
     private final LivingEntity caster;
     private final Spell spell;
     private final ItemStack conduit;
-    private final Vec3d castOrigin;
+    private final Vec3 castOrigin;
     private final SpellPattern pattern;
     private final List<SpellModifier> modifiers;
     private final SpellMetadata metadata;
@@ -72,7 +71,7 @@ public final class SpellContext {
     }
 
     // Getters
-    public ServerWorld getWorld() {
+    public ServerLevel getWorld() {
         return world;
     }
     public LivingEntity getCaster() {
@@ -84,7 +83,7 @@ public final class SpellContext {
     public ItemStack getConduit() {
         return conduit;
     }
-    public Vec3d getCastOrigin() {
+    public Vec3 getCastOrigin() {
         return castOrigin;
     }
     public SpellPattern getPattern() {
@@ -127,13 +126,13 @@ public final class SpellContext {
     // Builder
     public static final class Builder {
         // Required
-        private final ServerWorld world;
+        private final ServerLevel world;
         private final LivingEntity caster;
         private final Spell spell;
 
         // Optional
         private ItemStack conduit = ItemStack.EMPTY;
-        private Vec3d castOrigin;
+        private Vec3 castOrigin;
         private SpellPattern pattern;
         private List<SpellModifier> modifiers;
         private SpellMetadata metadata;
@@ -145,18 +144,18 @@ public final class SpellContext {
          * Start building a context for a cast in the given world by the given caster
          * using the given spell.
          */
-        public Builder(ServerWorld world, LivingEntity caster, Spell spell) {
+        public Builder(ServerLevel world, LivingEntity caster, Spell spell) {
             this.world = Objects.requireNonNull(world, "world must not be null");
             this.caster = Objects.requireNonNull(caster, "caster must not be null");
             this.spell = Objects.requireNonNull(spell, "spell must not be null");
-            this.castOrigin = caster.getEyePos();
+            this.castOrigin = caster.getEyePosition();
         }
 
         public Builder conduit(ItemStack stack) {
             this.conduit = stack != null ? stack : ItemStack.EMPTY;
             return this;
         }
-        public Builder castOrigin(Vec3d origin) {
+        public Builder castOrigin(Vec3 origin) {
             this.castOrigin = Objects.requireNonNull(origin, "castOrigin must not be null");
             return this;
         }

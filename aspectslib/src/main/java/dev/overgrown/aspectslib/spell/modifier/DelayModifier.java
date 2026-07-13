@@ -3,7 +3,7 @@ package dev.overgrown.aspectslib.spell.modifier;
 import dev.overgrown.aspectslib.AspectsLib;
 import dev.overgrown.aspectslib.spell.SpellContext;
 import dev.overgrown.aspectslib.spell.SpellMetadata;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Delay modifier: The spell execution is postponed by a certain number of ticks.
@@ -15,7 +15,7 @@ public final class DelayModifier implements SpellModifier {
     private final int delayTicks;
 
     @Override
-    public Identifier getId() {
+    public ResourceLocation getId() {
         return AspectsLib.identifier("delay");
     }
 

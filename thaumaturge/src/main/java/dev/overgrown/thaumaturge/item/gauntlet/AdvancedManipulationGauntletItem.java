@@ -3,7 +3,7 @@ package dev.overgrown.thaumaturge.item.gauntlet;
 /** Advanced Manipulation Gauntlet: 2 focus slots, combos R-L-L and L-R-L. */
 public class AdvancedManipulationGauntletItem extends ResonanceGauntletItem {
 
-    public AdvancedManipulationGauntletItem(Settings settings) {
+    public AdvancedManipulationGauntletItem(Properties settings) {
         super(settings);
     }
 

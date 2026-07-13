@@ -2,20 +2,20 @@ package dev.overgrown.aspectslib.spell.conduit;
 
 import dev.overgrown.aspectslib.spell.SpellContext;
 import dev.overgrown.aspectslib.spell.modifier.SpellModifier;
-import net.minecraft.client.item.TooltipContext;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.Hand;
-import net.minecraft.util.TypedActionResult;
-import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import net.minecraft.ChatFormatting;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.Level;
 
 /**
  * A concrete, ready-to-register conduit item that implements the classic
@@ -65,7 +65,7 @@ public class WandItem extends ConduitItem {
      * @param durabilityCostPerCast durability removed per cast (0 = infinite)
      * @param cooldownTicks         ticks between casts (0 = no cooldown)
      */
-    public WandItem(Settings settings, int durabilityCostPerCast, int cooldownTicks) {
+    public WandItem(Properties settings, int durabilityCostPerCast, int cooldownTicks) {
         super(settings);
         this.durabilityCostPerCast = durabilityCostPerCast;
         this.cooldownTicks = cooldownTicks;
@@ -83,7 +83,7 @@ public class WandItem extends ConduitItem {
     @Override
     public boolean canCast(ItemStack stack, LivingEntity caster) {
         if (stack.isEmpty()) return false;
-        if (stack.getMaxDamage() > 0 && stack.getDamage() >= stack.getMaxDamage()) return false;
+        if (stack.getMaxDamage() > 0 && stack.getDamageValue() >= stack.getMaxDamage()) return false;
         if (cooldownTicks > 0 && !isCooldownElapsed(stack, caster)) return false;
         return true;
     }
@@ -97,14 +97,14 @@ public class WandItem extends ConduitItem {
 
         // Durability damage
         if (durabilityCostPerCast > 0 && stack.getMaxDamage() > 0) {
-            stack.damage(durabilityCostPerCast, caster,
-                    e -> e.sendEquipmentBreakStatus(EquipmentSlot.MAINHAND));
+            stack.hurtAndBreak(durabilityCostPerCast, caster,
+                    e -> e.broadcastBreakEvent(EquipmentSlot.MAINHAND));
         }
 
         // Cooldown - store the world game time when the wand is next ready
-        if (cooldownTicks > 0 && caster.getWorld() != null) {
-            long readyAt = caster.getWorld().getTime() + cooldownTicks;
-            stack.getOrCreateNbt().putLong(KEY_READY_AT, readyAt);
+        if (cooldownTicks > 0 && caster.level() != null) {
+            long readyAt = caster.level().getGameTime() + cooldownTicks;
+            stack.getOrCreateTag().putLong(KEY_READY_AT, readyAt);
         }
     }
 
@@ -113,42 +113,42 @@ public class WandItem extends ConduitItem {
      * Right-click fires the stored spell through {@link ConduitDispatcher}.
      */
     @Override
-    public TypedActionResult<ItemStack> use(World world, PlayerEntity user, Hand hand) {
-        ItemStack stack = user.getStackInHand(hand);
-        if (!world.isClient) {
+    public InteractionResultHolder<ItemStack> use(Level world, Player user, InteractionHand hand) {
+        ItemStack stack = user.getItemInHand(hand);
+        if (!world.isClientSide) {
             ConduitDispatcher.dispatch(user, stack);
         }
-        return TypedActionResult.success(stack);
+        return InteractionResultHolder.success(stack);
     }
 
     /**
      * Appends spell name and modifier list to the item's tooltip.
      */
     @Override
-    public void appendTooltip(ItemStack stack, @Nullable World world,
-                              List<Text> tooltip, TooltipContext context) {
-        super.appendTooltip(stack, world, tooltip, context);
+    public void appendHoverText(ItemStack stack, @Nullable Level world,
+                              List<Component> tooltip, TooltipFlag context) {
+        super.appendHoverText(stack, world, tooltip, context);
 
         // Bound spell
         String spellName = getSpellDisplayName(stack);
-        tooltip.add(Text.translatable("tooltip.aspectslib.bound_spell",
-                Text.literal(spellName).formatted(Formatting.AQUA)));
+        tooltip.add(Component.translatable("tooltip.aspectslib.bound_spell",
+                Component.literal(spellName).withStyle(ChatFormatting.AQUA)));
 
         // Modifiers
         List<SpellModifier> mods = getStoredModifiers(stack);
         if (!mods.isEmpty()) {
-            tooltip.add(Text.translatable("tooltip.aspectslib.modifiers")
-                    .formatted(Formatting.GRAY));
+            tooltip.add(Component.translatable("tooltip.aspectslib.modifiers")
+                    .withStyle(ChatFormatting.GRAY));
             mods.forEach(m -> tooltip.add(
-                    Text.literal("  • " + m.getId().getPath())
-                            .formatted(Formatting.DARK_GRAY)));
+                    Component.literal("  • " + m.getId().getPath())
+                            .withStyle(ChatFormatting.DARK_GRAY)));
         }
 
         // Cooldown indicator
         if (cooldownTicks > 0) {
             if (!isCooldownElapsed(stack, null)) {
-                tooltip.add(Text.translatable("tooltip.aspectslib.on_cooldown")
-                        .formatted(Formatting.RED));
+                tooltip.add(Component.translatable("tooltip.aspectslib.on_cooldown")
+                        .withStyle(ChatFormatting.RED));
             }
         }
     }
@@ -171,10 +171,10 @@ public class WandItem extends ConduitItem {
      *               (defaults to "not ready" if world time is unavailable)
      */
     private boolean isCooldownElapsed(ItemStack stack, @Nullable LivingEntity entity) {
-        NbtCompound nbt = stack.getNbt();
+        CompoundTag nbt = stack.getTag();
         if (nbt == null || !nbt.contains(KEY_READY_AT)) return true; // never cast yet
         long readyAt = nbt.getLong(KEY_READY_AT);
-        if (entity == null || entity.getWorld() == null) return false; // can't verify
-        return entity.getWorld().getTime() >= readyAt;
+        if (entity == null || entity.level() == null) return false; // can't verify
+        return entity.level().getGameTime() >= readyAt;
     }
 }

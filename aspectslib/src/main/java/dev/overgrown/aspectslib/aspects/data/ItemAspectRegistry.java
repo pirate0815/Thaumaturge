@@ -1,15 +1,14 @@
 package dev.overgrown.aspectslib.aspects.data;
 
 import dev.overgrown.aspectslib.mixin.aspects.ItemStackMixin;
-import net.minecraft.item.Item;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.tag.TagKey;
-import net.minecraft.util.Identifier;
-
 import java.util.*;
 import java.util.stream.Stream;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 
 /**
  * This class pairs AspectData to Identifiers, used in applying custom AspectData to items based on the item's identifier.
@@ -47,12 +46,12 @@ public class ItemAspectRegistry {
     /**
      * Internal storage for the mappings between Identifiers and AspectData
      */
-    private static final HashMap<Identifier, AspectData> idToAspect = new HashMap<>();
+    private static final HashMap<ResourceLocation, AspectData> idToAspect = new HashMap<>();
     
     /**
      * Storage for tag-based aspects that will be resolved when tags are available
      */
-    private static final HashMap<Identifier, AspectData> tagToAspect = new HashMap<>();
+    private static final HashMap<ResourceLocation, AspectData> tagToAspect = new HashMap<>();
 
     /**
      * Registers a new association between an `Identifier` and an `AspectData`.
@@ -61,7 +60,7 @@ public class ItemAspectRegistry {
      * @param aspect The `AspectData` to associate with the items.
      * @return The registered `AspectData`.
      */
-    public static AspectData register(Identifier id, AspectData aspect) {
+    public static AspectData register(ResourceLocation id, AspectData aspect) {
         idToAspect.put(id, aspect);
         return aspect;
     }
@@ -73,7 +72,7 @@ public class ItemAspectRegistry {
      * @param id     The `Identifier` of the items to update.
      * @param aspect The new `AspectData` to associate with the items.
      */
-    public static void update(Identifier id, AspectData aspect) {
+    public static void update(ResourceLocation id, AspectData aspect) {
         if(idToAspect.containsKey(id)) {
             AspectData old = idToAspect.get(id);
             idToAspect.remove(id);
@@ -86,7 +85,7 @@ public class ItemAspectRegistry {
      *
      * @param id The `Identifier` of the items to remove from the registry.
      */
-    protected static void remove(Identifier id) {
+    protected static void remove(ResourceLocation id) {
         idToAspect.remove(id);
     }
 
@@ -104,7 +103,7 @@ public class ItemAspectRegistry {
      *
      * @return A stream of `Identifier` objects.
      */
-    public static Stream<Identifier> identifiers() {
+    public static Stream<ResourceLocation> identifiers() {
         return idToAspect.keySet().stream();
     }
 
@@ -113,7 +112,7 @@ public class ItemAspectRegistry {
      *
      * @return A set of `Map.Entry` objects representing the registered associations.
      */
-    public static Set<Map.Entry<Identifier, AspectData>> entries() {
+    public static Set<Map.Entry<ResourceLocation, AspectData>> entries() {
         return idToAspect.entrySet();
     }
 
@@ -133,7 +132,7 @@ public class ItemAspectRegistry {
      * @param id The `Identifier` of the items to look up.
      * @return The associated `AspectData`, or DEFAULT if not found.
      */
-    public static AspectData get(Identifier id) {
+    public static AspectData get(ResourceLocation id) {
         // First check direct mappings
         AspectData direct = idToAspect.get(id);
         if (direct != null) {
@@ -141,12 +140,12 @@ public class ItemAspectRegistry {
         }
         
         // Then check tag-based mappings
-        Item item = Registries.ITEM.get(id);
+        Item item = BuiltInRegistries.ITEM.get(id);
         if (item != null && item != Items.AIR) {
-            for (Map.Entry<Identifier, AspectData> tagEntry : tagToAspect.entrySet()) {
-                TagKey<Item> itemTag = TagKey.of(RegistryKeys.ITEM, tagEntry.getKey());
+            for (Map.Entry<ResourceLocation, AspectData> tagEntry : tagToAspect.entrySet()) {
+                TagKey<Item> itemTag = TagKey.create(Registries.ITEM, tagEntry.getKey());
                 try {
-                    if (item.getDefaultStack().isIn(itemTag)) {
+                    if (item.getDefaultInstance().is(itemTag)) {
                         return tagEntry.getValue();
                     }
                 } catch (Exception e) {
@@ -164,7 +163,7 @@ public class ItemAspectRegistry {
      * @param tagId The tag identifier (without the # prefix)
      * @param aspect The AspectData to associate with items having this tag
      */
-    public static void registerTag(Identifier tagId, AspectData aspect) {
+    public static void registerTag(ResourceLocation tagId, AspectData aspect) {
         tagToAspect.put(tagId, aspect);
     }
 
@@ -175,8 +174,8 @@ public class ItemAspectRegistry {
      * @return The associated `Identifier`.
      * @throws IllegalArgumentException If the `AspectData` is not registered.
      */
-    public static Identifier getId(AspectData aspect) {
-        Optional<Map.Entry<Identifier, AspectData>> entryOptional = idToAspect.entrySet().stream()
+    public static ResourceLocation getId(AspectData aspect) {
+        Optional<Map.Entry<ResourceLocation, AspectData>> entryOptional = idToAspect.entrySet().stream()
                 .filter((aspectEntry) -> Objects.equals(aspectEntry.getValue(), aspect))
                 .findFirst();
         if(entryOptional.isPresent()) {
@@ -192,7 +191,7 @@ public class ItemAspectRegistry {
      * @param id The `Identifier` to check.
      * @return `true` if the `Identifier` is registered, otherwise `false`.
      */
-    public static boolean contains(Identifier id) {
+    public static boolean contains(ResourceLocation id) {
         return idToAspect.containsKey(id);
     }
 
@@ -221,7 +220,7 @@ public class ItemAspectRegistry {
     /**
      * Gets all registered tag identifiers.
      */
-    public static Set<Identifier> getRegisteredTags() {
+    public static Set<ResourceLocation> getRegisteredTags() {
         return new HashSet<>(tagToAspect.keySet());
     }
 }

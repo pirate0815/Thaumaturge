@@ -4,9 +4,8 @@ import dev.overgrown.aspectslib.spell.cost.SpellDuration;
 import dev.overgrown.aspectslib.spell.cost.SpellRange;
 import dev.overgrown.aspectslib.spell.resonance.VolatileResonancePair;
 import dev.overgrown.aspectslib.spell.resonance.VolatileResonanceRegistry;
-import net.minecraft.util.Identifier;
-
 import java.util.*;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * A structured representation of an Aspect Notation spell formula.
@@ -85,13 +84,13 @@ public final class NotationFormula {
      * managed ({@code ⊗} operator), suppressing byproduct generation at the
      * cost of extra Aether.
      */
-    public boolean isPairManaged(Identifier a, Identifier b) {
+    public boolean isPairManaged(ResourceLocation a, ResourceLocation b) {
         return managedVolatilePairs.contains(pairKey(a, b));
     }
 
     /** Returns a map of Aspect ID → intensity suitable for the cost calculator. */
-    public Map<Identifier, Integer> toIntensityMap() {
-        Map<Identifier, Integer> map = new LinkedHashMap<>();
+    public Map<ResourceLocation, Integer> toIntensityMap() {
+        Map<ResourceLocation, Integer> map = new LinkedHashMap<>();
         for (InputEntry e : inputs) map.put(e.aspectId(), e.intensity());
         return map;
     }
@@ -126,13 +125,13 @@ public final class NotationFormula {
         }
 
         // Volatile pair scan — warn for unmanaged pairs
-        Set<Identifier> aspectIds = toIntensityMap().keySet();
+        Set<ResourceLocation> aspectIds = toIntensityMap().keySet();
         List<VolatileResonancePair> volPairs = VolatileResonanceRegistry.detectPairs(aspectIds);
         for (VolatileResonancePair vp : volPairs) {
             if (!isPairManaged(vp.aspect1(), vp.aspect2())) {
                 warnings.add("⚡ Unmanaged Volatile pair detected: "
                         + vp.aspect1() + " + " + vp.aspect2()
-                        + " (byproduct: " + vp.getByproductAspect().map(Identifier::toString).orElse("energy burst") + "). "
+                        + " (byproduct: " + vp.getByproductAspect().map(ResourceLocation::toString).orElse("energy burst") + "). "
                         + "Add ⊗ managed-opposition operator to suppress byproduct at extra cost, "
                         + "or accept byproduct and −15% stability.");
             }
@@ -152,7 +151,7 @@ public final class NotationFormula {
     /**
      * A single Aspect input entry with its intensity and governing Resonance operator.
      */
-    public record InputEntry(Identifier aspectId, int intensity, ResonanceOperator operator) {}
+    public record InputEntry(ResourceLocation aspectId, int intensity, ResonanceOperator operator) {}
 
     /**
      * Operators from Aspect Notation that govern how inputs relate to each other.
@@ -192,13 +191,13 @@ public final class NotationFormula {
         /**
          * Adds an input Aspect with the given intensity and governing operator.
          */
-        public Builder input(Identifier aspectId, int intensity, ResonanceOperator op) {
+        public Builder input(ResourceLocation aspectId, int intensity, ResonanceOperator op) {
             inputs.add(new InputEntry(aspectId, Math.max(1, Math.min(10, intensity)), op));
             return this;
         }
 
         /** Shorthand for {@code SIMULTANEOUS} operator. */
-        public Builder input(Identifier aspectId, int intensity) {
+        public Builder input(ResourceLocation aspectId, int intensity) {
             return input(aspectId, intensity, ResonanceOperator.SIMULTANEOUS);
         }
 
@@ -223,7 +222,7 @@ public final class NotationFormula {
          * The byproduct will be suppressed; the extra Aether cost is accounted
          * for automatically by the cost calculator.
          */
-        public Builder managedVolatilePair(Identifier a, Identifier b) {
+        public Builder managedVolatilePair(ResourceLocation a, ResourceLocation b) {
             managedPairKeys.add(pairKey(a, b));
             return this;
         }
@@ -234,7 +233,7 @@ public final class NotationFormula {
     }
 
     // Helpers
-    private static String pairKey(Identifier a, Identifier b) {
+    private static String pairKey(ResourceLocation a, ResourceLocation b) {
         // Order-independent key
         List<String> parts = new ArrayList<>(List.of(a.toString(), b.toString()));
         Collections.sort(parts);

@@ -1,6 +1,6 @@
 package dev.overgrown.aspectslib.aether;
 
-import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.CompoundTag;
 
 public class DeadZoneData {
     private final boolean permanent;
@@ -19,14 +19,14 @@ public class DeadZoneData {
         return creationTime;
     }
 
-    public NbtCompound toNbt() {
-        NbtCompound nbt = new NbtCompound();
+    public CompoundTag toNbt() {
+        CompoundTag nbt = new CompoundTag();
         nbt.putBoolean("Permanent", permanent);
         nbt.putLong("CreationTime", creationTime);
         return nbt;
     }
 
-    public static DeadZoneData fromNbt(NbtCompound nbt) {
+    public static DeadZoneData fromNbt(CompoundTag nbt) {
         return new DeadZoneData(
                 nbt.getBoolean("Permanent"),
                 nbt.getLong("CreationTime")

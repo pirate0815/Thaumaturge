@@ -3,7 +3,7 @@ package dev.overgrown.aspectslib.spell.modifier;
 import dev.overgrown.aspectslib.AspectsLib;
 import dev.overgrown.aspectslib.spell.SpellContext;
 import dev.overgrown.aspectslib.spell.SpellMetadata;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Ricochet modifier: Projectiles bounce off blocks.
@@ -15,7 +15,7 @@ public final class RicochetModifier implements SpellModifier {
     private final int maxBounces;
 
     @Override
-    public Identifier getId() {
+    public ResourceLocation getId() {
         return AspectsLib.identifier("ricochet");
     }
 

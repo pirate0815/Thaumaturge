@@ -9,37 +9,37 @@ import dev.overgrown.thaumaturge.registry.ModItems;
 import dev.overgrown.thaumaturge.screen.AlchemicalFurnaceScreenHandler;
 import dev.overgrown.thaumaturge.util.AspectMap;
 import net.fabricmc.fabric.api.registry.FuelRegistry;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.inventory.Inventories;
-import net.minecraft.inventory.SidedInventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.network.listener.ClientPlayPacketListener;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
-import net.minecraft.screen.NamedScreenHandlerFactory;
-import net.minecraft.screen.PropertyDelegate;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.collection.DefaultedList;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.NonNullList;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.WorldlyContainer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.Set;
 
-public class AlchemicalFurnaceBlockEntity extends BlockEntity implements AspectContainer, SidedInventory, NamedScreenHandlerFactory {
+public class AlchemicalFurnaceBlockEntity extends BlockEntity implements AspectContainer, WorldlyContainer, MenuProvider {
 
     public static final int MAX_ASPECT_COUNT = 200;
     public static final  int DEFAULT_BURN_TIME = 150;
@@ -55,7 +55,7 @@ public class AlchemicalFurnaceBlockEntity extends BlockEntity implements AspectC
     int fuelBurnTime = 0;
     private int itemBurnTime = 0;
     private int fuelMaxBurnTime = 0;
-    private final DefaultedList<ItemStack> inventory = DefaultedList.ofSize(3, ItemStack.EMPTY);
+    private final NonNullList<ItemStack> inventory = NonNullList.withSize(3, ItemStack.EMPTY);
 
     // Cache Burn Process as long as the container is not modified
     private boolean updateCache = true;
@@ -68,9 +68,9 @@ public class AlchemicalFurnaceBlockEntity extends BlockEntity implements AspectC
         super(ModBlocks.ALCHEMICAL_FURNACE_BLOCK_ENTITY, pos, state);
     }
 
-    public static void serverTick(World world, BlockPos pos, BlockState state, AlchemicalFurnaceBlockEntity blockEntity) {
+    public static void serverTick(Level world, BlockPos pos, BlockState state, AlchemicalFurnaceBlockEntity blockEntity) {
         blockEntity.optionalCacheUpdate();
-        blockEntity.handleFuel((ServerWorld) world);
+        blockEntity.handleFuel((ServerLevel) world);
         if (blockEntity.canConvertItem) {
             blockEntity.handleProcess();
         }
@@ -96,7 +96,7 @@ public class AlchemicalFurnaceBlockEntity extends BlockEntity implements AspectC
             if (!canConvertItem) {
                 itemBurnTime = 0;
                 itemMaxBurnTime = 0;
-                markDirty();
+                setChanged();
                 syncToClient();
             }
         }
@@ -113,16 +113,16 @@ public class AlchemicalFurnaceBlockEntity extends BlockEntity implements AspectC
                     ItemStack output = inventory.get(OUTPUT_SLOT);
                     // Blindly add Glass Bottle as the ability to do so is guaranteed by canConvertItem being true
                     if (output.getItem().equals(Items.GLASS_BOTTLE)) {
-                        output.increment(1);
+                        output.grow(1);
                     } else {
                         inventory.set(OUTPUT_SLOT, new ItemStack(Items.GLASS_BOTTLE));
                     }
                 } else {
                     AspectData aspectData = AspectsAPI.getAspectData(input);
-                    for (Identifier aspect : aspectData.getAspectIds()) {
+                    for (ResourceLocation aspect : aspectData.getAspectIds()) {
                         aspects.modifyAspectLevel(aspect,aspectData.getLevel(aspect));
                     }
-                    input.decrement(1);
+                    input.shrink(1);
                     if (input.isEmpty()) {
                         inventory.set(INPUT_SLOT, ItemStack.EMPTY);
                     }
@@ -132,14 +132,14 @@ public class AlchemicalFurnaceBlockEntity extends BlockEntity implements AspectC
                 itemBurnTime++;
             }
         }
-        markDirty();
+        setChanged();
         syncToClient();
     }
 
-    private void handleFuel(ServerWorld world) {
+    private void handleFuel(ServerLevel world) {
         if (fuelBurnTime > 0) {
             fuelBurnTime--;
-            markDirty();
+            setChanged();
             syncToClient();
         } else if (canConvertItem) {
             ItemStack fuel = inventory.get(FUEL_SLOT);
@@ -149,22 +149,22 @@ public class AlchemicalFurnaceBlockEntity extends BlockEntity implements AspectC
                     ItemStack remainder = fuel.getRecipeRemainder();
                     inventory.set(FUEL_SLOT,remainder);
                 } else {
-                    fuel.decrement(1);
+                    fuel.shrink(1);
                 }
-                world.setBlockState(pos, getCachedState().with(AlchemicalFurnaceBlock.LIT, true));
+                world.setBlockAndUpdate(worldPosition, getBlockState().setValue(AlchemicalFurnaceBlock.LIT, true));
                 fuelBurnTime = burnTime;
                 fuelMaxBurnTime = burnTime;
-                markDirty();
+                setChanged();
                 syncToClient();
-            } else if (getCachedState().get(AlchemicalFurnaceBlock.LIT)) {
+            } else if (getBlockState().getValue(AlchemicalFurnaceBlock.LIT)) {
                 this.itemBurnTime = 0;
                 this.itemMaxBurnTime = 0;
-                markDirty();
-                world.setBlockState(pos, getCachedState().with(AlchemicalFurnaceBlock.LIT, false));
+                setChanged();
+                world.setBlockAndUpdate(worldPosition, getBlockState().setValue(AlchemicalFurnaceBlock.LIT, false));
             }
         } else {
-            if (getCachedState().get(AlchemicalFurnaceBlock.LIT)) {
-                world.setBlockState(pos, getCachedState().with(AlchemicalFurnaceBlock.LIT, false));
+            if (getBlockState().getValue(AlchemicalFurnaceBlock.LIT)) {
+                world.setBlockAndUpdate(worldPosition, getBlockState().setValue(AlchemicalFurnaceBlock.LIT, false));
             }
         }
     }
@@ -172,28 +172,28 @@ public class AlchemicalFurnaceBlockEntity extends BlockEntity implements AspectC
     private boolean canAddBottleToOutputSlot() {
         ItemStack outputStack = inventory.get(OUTPUT_SLOT);
         return  (outputStack == ItemStack.EMPTY) ||
-                (ItemStack.canCombine(outputStack, new ItemStack(Items.GLASS_BOTTLE)));
+                (ItemStack.isSameItemSameTags(outputStack, new ItemStack(Items.GLASS_BOTTLE)));
     }
 
     @Override
-    public void writeNbt(NbtCompound nbt) {
-        super.writeNbt(nbt);
-        NbtCompound aspectsNbt = aspects.toCompound();
+    public void saveAdditional(CompoundTag nbt) {
+        super.saveAdditional(nbt);
+        CompoundTag aspectsNbt = aspects.toCompound();
         nbt.put("Aspects", aspectsNbt);
         nbt.putInt("FuelBurnTime", fuelBurnTime);
         nbt.putInt("ItemBurnTime", itemBurnTime);
         nbt.putInt("FuelMaxBurnTime", fuelMaxBurnTime);
-        Inventories.writeNbt(nbt, inventory);
+        ContainerHelper.saveAllItems(nbt, inventory);
     }
 
     @Override
-    public void readNbt(NbtCompound nbt) {
-        NbtCompound aspectsNbt = nbt.getCompound("Aspects");
+    public void load(CompoundTag nbt) {
+        CompoundTag aspectsNbt = nbt.getCompound("Aspects");
         aspects.fromNbt(aspectsNbt);
         fuelBurnTime = nbt.getInt("FuelBurnTime");
         itemBurnTime = nbt.getInt("ItemBurnTime");
         fuelMaxBurnTime = nbt.getInt("FuelMaxBurnTime");
-        Inventories.readNbt(nbt, inventory);
+        ContainerHelper.loadAllItems(nbt, inventory);
 
         // Update Caches
         this.updateCache = true;
@@ -201,29 +201,29 @@ public class AlchemicalFurnaceBlockEntity extends BlockEntity implements AspectC
 
     @Nullable
     @Override
-    public Packet<ClientPlayPacketListener> toUpdatePacket() {
-        return BlockEntityUpdateS2CPacket.create(this);
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
     }
 
     @Override
-    public NbtCompound toInitialChunkDataNbt() {
-        NbtCompound nbt = new NbtCompound();
-        this.writeNbt(nbt);
+    public CompoundTag getUpdateTag() {
+        CompoundTag nbt = new CompoundTag();
+        this.saveAdditional(nbt);
         return nbt;
     }
 
     @Override
-    public @Unmodifiable Set<Identifier> getAspects() {
+    public @Unmodifiable Set<ResourceLocation> getAspects() {
         return aspects.getAspects();
     }
 
     @Override
-    public int getAspectLevel(@NotNull Identifier aspect) {
+    public int getAspectLevel(@NotNull ResourceLocation aspect) {
         return aspects.getAspectLevel(aspect);
     }
 
     @Override
-    public @Nullable Integer getDesiredAspectLeve(@NotNull Identifier aspect) {
+    public @Nullable Integer getDesiredAspectLeve(@NotNull ResourceLocation aspect) {
         return null;
     }
 
@@ -233,30 +233,30 @@ public class AlchemicalFurnaceBlockEntity extends BlockEntity implements AspectC
     }
 
     @Override
-    public int getReducibleAspectLevel(@NotNull Identifier aspect) {
+    public int getReducibleAspectLevel(@NotNull ResourceLocation aspect) {
         return aspects.getAspectLevel(aspect);
     }
 
     @Override
-    public void reduceAspectLevel(@NotNull Identifier aspect, int amount) {
+    public void reduceAspectLevel(@NotNull ResourceLocation aspect, int amount) {
         int prev = aspects.getTotalAspectLevel();
         aspects.modifyAspectLevel(aspect,-amount);
         int post = aspects.getTotalAspectLevel();
         if ((prev > MAX_ASPECT_COUNT ) && ( post <= MAX_ASPECT_COUNT)) {
             updateCache = true;
         }
-        markDirty();
+        setChanged();
         syncToClient();
     }
 
     @Override
-    public int increaseAspectLevel(@NotNull Identifier aspect, int amount) {
+    public int increaseAspectLevel(@NotNull ResourceLocation aspect, int amount) {
         // The Alchemical Furnace does not accept any transfer of aspects into itself
         return 0;
     }
 
     @Override
-    public int[] getAvailableSlots(Direction side) {
+    public int[] getSlotsForFace(Direction side) {
         if (side.getAxis().isHorizontal()) {
             return SIDE_SLOT;
         } else if (side.equals(Direction.UP)) {
@@ -267,7 +267,7 @@ public class AlchemicalFurnaceBlockEntity extends BlockEntity implements AspectC
     }
 
     @Override
-    public boolean canInsert(int slot, ItemStack stack, @Nullable Direction dir) {
+    public boolean canPlaceItemThroughFace(int slot, ItemStack stack, @Nullable Direction dir) {
         if(dir == null) {
             return true;
         } else if (dir.getAxis().isHorizontal() && slot == FUEL_SLOT) {
@@ -279,12 +279,12 @@ public class AlchemicalFurnaceBlockEntity extends BlockEntity implements AspectC
     }
 
     @Override
-    public boolean canExtract(int slot, ItemStack stack, Direction dir) {
+    public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction dir) {
         return slot == OUTPUT_SLOT && dir.equals(Direction.UP);
     }
 
     @Override
-    public int size() {
+    public int getContainerSize() {
         return inventory.size();
     }
 
@@ -294,35 +294,35 @@ public class AlchemicalFurnaceBlockEntity extends BlockEntity implements AspectC
     }
 
     @Override
-    public ItemStack getStack(int slot) {
+    public ItemStack getItem(int slot) {
         return inventory.get(slot);
     }
 
     @Override
-    public ItemStack removeStack(int slot, int amount) {
+    public ItemStack removeItem(int slot, int amount) {
         updateCache = true;
         ItemStack stack = this.inventory.get(slot);
         if (amount >= stack.getCount()) {
             this.inventory.set(slot, ItemStack.EMPTY);
-            markDirty();
+            setChanged();
             return stack;
         } else {
-            markDirty();
+            setChanged();
             return stack.split(amount);
         }
     }
 
     @Override
-    public ItemStack removeStack(int slot) {
+    public ItemStack removeItemNoUpdate(int slot) {
         updateCache = true;
         ItemStack stack = this.inventory.get(slot);
         this.inventory.set(slot, ItemStack.EMPTY);
-        markDirty();
+        setChanged();
         return stack;
     }
 
     @Override
-    public void setStack(int slot, ItemStack stack) {
+    public void setItem(int slot, ItemStack stack) {
         updateCache = true;
         ItemStack stackOld = this.inventory.get(slot);
         if (slot == INPUT_SLOT && !stackOld.getItem().equals(stack.getItem())) {
@@ -330,23 +330,23 @@ public class AlchemicalFurnaceBlockEntity extends BlockEntity implements AspectC
             this.itemMaxBurnTime = 0;
         }
         this.inventory.set(slot, stack);
-        markDirty();
+        setChanged();
     }
 
     @Override
-    public boolean canPlayerUse(PlayerEntity player) {
+    public boolean stillValid(Player player) {
         return true;
     }
 
     @Override
-    public void clear() {
+    public void clearContent() {
         updateCache = true;
         this.inventory.clear();
     }
 
     private void syncToClient() {
-        if (world != null && !world.isClient) {
-            world.updateListeners(pos, getCachedState(), getCachedState(), Block.NOTIFY_LISTENERS);
+        if (level != null && !level.isClientSide) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
     }
 
@@ -355,16 +355,16 @@ public class AlchemicalFurnaceBlockEntity extends BlockEntity implements AspectC
     }
 
     @Override
-    public Text getDisplayName() {
-        return Text.translatable(getCachedState().getBlock().getTranslationKey());
+    public Component getDisplayName() {
+        return Component.translatable(getBlockState().getBlock().getDescriptionId());
     }
 
     @Override
-    public @Nullable ScreenHandler createMenu(int syncId, PlayerInventory playerInventory, PlayerEntity player) {
+    public @Nullable AbstractContainerMenu createMenu(int syncId, Inventory playerInventory, Player player) {
         return new AlchemicalFurnaceScreenHandler(syncId, playerInventory, this, propertyDelegate);
     }
 
-    private final PropertyDelegate propertyDelegate = new PropertyDelegate() {
+    private final ContainerData propertyDelegate = new ContainerData() {
         @Override
         public int get(int index) {
             return switch (index) {
@@ -384,7 +384,7 @@ public class AlchemicalFurnaceBlockEntity extends BlockEntity implements AspectC
 
         //this is supposed to return the amount of integers you have in your delegate, in our example only one
         @Override
-        public int size() {
+        public int getCount() {
             return 5;
         }
     };

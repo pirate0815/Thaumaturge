@@ -7,38 +7,37 @@ import dev.overgrown.thaumaturge.spell.focal.FocalComponentRegistry;
 import dev.overgrown.thaumaturge.spell.focal.SpellComponentDefinition;
 import dev.overgrown.thaumaturge.spell.focal.SpellNode;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
 import java.util.List;
 
-public class FocalManipulatorScreen extends HandledScreen<FocalManipulatorScreenHandler> {
+public class FocalManipulatorScreen extends AbstractContainerScreen<FocalManipulatorScreenHandler> {
 
-    private static final Identifier OUTER_TEXTURE =
-            new Identifier("thaumaturge", "textures/gui/focal_manipulator/focal_manipulator_outer_layer.png");
-    private static final Identifier INNER_TEXTURE =
-            new Identifier("thaumaturge", "textures/gui/focal_manipulator/focal_manipulator_inner_layer.png");
-    private static final Identifier INVENTORY_TEXTURE =
-            new Identifier("thaumaturge", "textures/gui/focal_manipulator/focal_manipulator_player_inventory.png");
+    private static final ResourceLocation OUTER_TEXTURE =
+            new ResourceLocation("thaumaturge", "textures/gui/focal_manipulator/focal_manipulator_outer_layer.png");
+    private static final ResourceLocation INNER_TEXTURE =
+            new ResourceLocation("thaumaturge", "textures/gui/focal_manipulator/focal_manipulator_inner_layer.png");
+    private static final ResourceLocation INVENTORY_TEXTURE =
+            new ResourceLocation("thaumaturge", "textures/gui/focal_manipulator/focal_manipulator_player_inventory.png");
 
-    private TextFieldWidget spellNameField;
-    private ButtonWidget craftButton;
+    private EditBox spellNameField;
+    private Button craftButton;
     private FocalListWidget focalListWidget;
     private SpellTreeWidget spellTree;
     private ParameterPanelWidget parameterPanel;
 
     private SpellNode rootNode;
 
-    public FocalManipulatorScreen(FocalManipulatorScreenHandler handler, PlayerInventory inventory, Text title) {
+    public FocalManipulatorScreen(FocalManipulatorScreenHandler handler, Inventory inventory, Component title) {
         super(handler, inventory, title);
-        this.backgroundWidth = 256;
-        this.backgroundHeight = 256;
+        this.imageWidth = 256;
+        this.imageHeight = 256;
     }
 
     @Override
@@ -46,36 +45,36 @@ public class FocalManipulatorScreen extends HandledScreen<FocalManipulatorScreen
         super.init();
 
         // Spell name field (top)
-        this.spellNameField = new TextFieldWidget(this.textRenderer, this.x + 80, this.y + 6, 100, 12, Text.empty());
+        this.spellNameField = new EditBox(this.font, this.leftPos + 80, this.topPos + 6, 100, 12, Component.empty());
         this.spellNameField.setMaxLength(50);
         this.spellNameField.setEditable(true);
-        this.spellNameField.setPlaceholder(Text.literal("Spell Name..."));
-        this.addSelectableChild(this.spellNameField);
+        this.spellNameField.setHint(Component.literal("Spell Name..."));
+        this.addWidget(this.spellNameField);
 
         // Craft button (top right)
-        this.craftButton = ButtonWidget.builder(Text.literal("Craft"), button -> onCraftPressed())
-                .dimensions(this.x + 227, this.y + 6, 40, 20)
+        this.craftButton = Button.builder(Component.literal("Craft"), button -> onCraftPressed())
+                .bounds(this.leftPos + 227, this.topPos + 6, 40, 20)
                 .build();
-        this.addDrawableChild(this.craftButton);
+        this.addRenderableWidget(this.craftButton);
 
         // Spell tree (center area)
         this.spellTree = new SpellTreeWidget(this,
-                this.x + 84, this.y + 24, 120, 150);
+                this.leftPos + 84, this.topPos + 24, 120, 150);
 
         rootNode = new SpellNode(FocalComponentRegistry.ROOT_ID);
         spellTree.setRoot(rootNode);
-        this.addSelectableChild(this.spellTree);
+        this.addWidget(this.spellTree);
 
         // Component list (left scrollable panel, icon-only, original style)
         int yOff = 30;
-        this.focalListWidget = new FocalListWidget(this, client, 32, backgroundHeight,
-                y + yOff, y + backgroundHeight - 68, 36);
-        this.addSelectableChild(this.focalListWidget);
+        this.focalListWidget = new FocalListWidget(this, minecraft, 32, imageHeight,
+                topPos + yOff, topPos + imageHeight - 68, 36);
+        this.addWidget(this.focalListWidget);
 
         // Parameter panel (bottom right)
         this.parameterPanel = new ParameterPanelWidget(this,
-                this.x + 210, this.y + 176, 120, 80);
-        this.addSelectableChild(this.parameterPanel);
+                this.leftPos + 210, this.topPos + 176, 120, 80);
+        this.addWidget(this.parameterPanel);
 
         // Default: show what root can accept
         onTreeSelectionChanged(rootNode);
@@ -85,9 +84,9 @@ public class FocalManipulatorScreen extends HandledScreen<FocalManipulatorScreen
     }
 
     private void loadSpellFromFocus() {
-        ItemStack focusStack = handler.getInventory().getStack(0);
+        ItemStack focusStack = menu.getInventory().getItem(0);
         if (!focusStack.isEmpty() && focusStack.getItem() instanceof FocusItem) {
-            var nbt = focusStack.getNbt();
+            var nbt = focusStack.getTag();
             if (nbt != null && nbt.contains("SpellTree")) {
                 SpellNode loaded = SpellNode.fromNbt(nbt.getCompound("SpellTree"));
                 if (loaded != null) {
@@ -95,7 +94,7 @@ public class FocalManipulatorScreen extends HandledScreen<FocalManipulatorScreen
                     spellTree.setRoot(rootNode);
                 }
                 if (nbt.contains("SpellName")) {
-                    spellNameField.setText(nbt.getString("SpellName"));
+                    spellNameField.setValue(nbt.getString("SpellName"));
                 }
             }
         }
@@ -116,7 +115,7 @@ public class FocalManipulatorScreen extends HandledScreen<FocalManipulatorScreen
         selectedNode.addChild(newChild);
 
         // Check complexity limit
-        ItemStack focusStack = handler.getInventory().getStack(0);
+        ItemStack focusStack = menu.getInventory().getItem(0);
         if (focusStack.getItem() instanceof FocusItem focus) {
             int limit = FocalComponentRegistry.getComplexityLimit(focus.getTier());
             if (rootNode.computeComplexity() > limit) {
@@ -134,10 +133,10 @@ public class FocalManipulatorScreen extends HandledScreen<FocalManipulatorScreen
     private void onCraftPressed() {
         if (rootNode == null || rootNode.getChildren().isEmpty()) return;
 
-        ItemStack focusStack = handler.getInventory().getStack(0);
+        ItemStack focusStack = menu.getInventory().getItem(0);
         if (focusStack.isEmpty() || !(focusStack.getItem() instanceof FocusItem)) return;
 
-        String name = spellNameField.getText().trim();
+        String name = spellNameField.getValue().trim();
         if (name.isEmpty()) name = "Unnamed Spell";
 
         ClientPlayNetworking.send(FocalManipulatorPackets.CRAFT_SPELL,
@@ -161,23 +160,23 @@ public class FocalManipulatorScreen extends HandledScreen<FocalManipulatorScreen
 
     /** Rendering */
     @Override
-    protected void drawBackground(DrawContext context, float delta, int mouseX, int mouseY) {
+    protected void renderBg(GuiGraphics context, float delta, int mouseX, int mouseY) {
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-        context.drawTexture(OUTER_TEXTURE, this.x, this.y, 0, 0, this.backgroundWidth, this.backgroundHeight);
-        context.drawTexture(INVENTORY_TEXTURE,
-                this.x + FocalManipulatorScreenHandler.INVENTORY_TEX_X,
-                this.y + FocalManipulatorScreenHandler.INVENTORY_TEX_Y,
+        context.blit(OUTER_TEXTURE, this.leftPos, this.topPos, 0, 0, this.imageWidth, this.imageHeight);
+        context.blit(INVENTORY_TEXTURE,
+                this.leftPos + FocalManipulatorScreenHandler.INVENTORY_TEX_X,
+                this.topPos + FocalManipulatorScreenHandler.INVENTORY_TEX_Y,
                 0, 0, 256, 256);
-        context.drawTexture(INNER_TEXTURE, this.x, this.y, 0, 0, this.backgroundWidth, this.backgroundHeight);
+        context.blit(INNER_TEXTURE, this.leftPos, this.topPos, 0, 0, this.imageWidth, this.imageHeight);
     }
 
     @Override
-    protected void drawForeground(DrawContext context, int mouseX, int mouseY) {
+    protected void renderLabels(GuiGraphics context, int mouseX, int mouseY) {
         // Don't draw default title/labels
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
         renderBackground(context);
         super.render(context, mouseX, mouseY, delta);
 
@@ -194,14 +193,14 @@ public class FocalManipulatorScreen extends HandledScreen<FocalManipulatorScreen
         this.parameterPanel.render(context, mouseX, mouseY, delta);
 
         // Stats panel (right side)
-        int statsX = this.x + 229;
-        int statsY = this.y + 30;
+        int statsX = this.leftPos + 229;
+        int statsY = this.topPos + 30;
 
         int complexity = rootNode != null ? rootNode.computeComplexity() : 0;
         int limit = 0;
         String tierName = "—";
 
-        ItemStack focusStack = handler.getInventory().getStack(0);
+        ItemStack focusStack = menu.getInventory().getItem(0);
         if (focusStack.getItem() instanceof FocusItem focus) {
             String tier = focus.getTier();
             limit = FocalComponentRegistry.getComplexityLimit(tier);
@@ -222,50 +221,50 @@ public class FocalManipulatorScreen extends HandledScreen<FocalManipulatorScreen
 
         int lineY = statsY;
 
-        context.drawText(this.textRenderer, "Focus: " + tierName,
+        context.drawString(this.font, "Focus: " + tierName,
                 statsX, lineY, 0xFFFFFF, false);
         lineY += 12;
 
-        context.drawText(this.textRenderer, "Complexity: " + complexity + "/" + (limit > 0 ? limit : "—"),
+        context.drawString(this.font, "Complexity: " + complexity + "/" + (limit > 0 ? limit : "—"),
                 statsX, lineY, complexColor, false);
         lineY += 12;
 
         if (rootNode != null && !rootNode.getChildren().isEmpty()) {
             // Aether cost to craft
             int craftCost = Math.max(10, complexity * 10);
-            context.drawText(this.textRenderer, "Craft: " + craftCost + " Aether",
+            context.drawString(this.font, "Craft: " + craftCost + " Aether",
                     statsX, lineY, 0x9966FF, false);
             lineY += 12;
 
             // Aether cost per cast (estimate)
             int castCost = computeCastAetherCost();
-            context.drawText(this.textRenderer, "Cast: ~" + castCost + " Aether",
+            context.drawString(this.font, "Cast: ~" + castCost + " Aether",
                     statsX, lineY, 0x9966FF, false);
             lineY += 12;
 
             // Cooldown estimate
             int cooldownTicks = 10 + complexity * 2;
             float cooldownSecs = cooldownTicks / 20.0f;
-            context.drawText(this.textRenderer, String.format("Cooldown: %.1fs", cooldownSecs),
+            context.drawString(this.font, String.format("Cooldown: %.1fs", cooldownSecs),
                     statsX, lineY, 0xFF9966, false);
             lineY += 12;
 
             // Experience level required
             int xpLevel = computeRequiredXpLevel(complexity);
-            context.drawText(this.textRenderer, "XP Level: " + xpLevel,
+            context.drawString(this.font, "XP Level: " + xpLevel,
                     statsX, lineY, 0x55FFFF, false);
             lineY += 12;
 
             // Aspect Shards required (unique effect aspects)
-            List<Identifier> effects = rootNode.collectEffects();
-            context.drawText(this.textRenderer, "Shards: " + effects.size(),
+            List<ResourceLocation> effects = rootNode.collectEffects();
+            context.drawString(this.font, "Shards: " + effects.size(),
                     statsX, lineY, 0xFFAA00, false);
             lineY += 12;
 
-            for (Identifier effectId : effects) {
+            for (ResourceLocation effectId : effects) {
                 SpellComponentDefinition eDef = FocalComponentRegistry.get(effectId);
                 String name = eDef != null ? eDef.name() : effectId.getPath();
-                context.drawText(this.textRenderer, " " + name,
+                context.drawString(this.font, " " + name,
                         statsX, lineY, 0xAAAAAA, false);
                 lineY += 10;
             }
@@ -278,7 +277,7 @@ public class FocalManipulatorScreen extends HandledScreen<FocalManipulatorScreen
                 && complexity <= limit;
         craftButton.active = canCraft;
 
-        drawMouseoverTooltip(context, mouseX, mouseY);
+        renderTooltip(context, mouseX, mouseY);
     }
 
     /** Cost helpers */
@@ -292,9 +291,9 @@ public class FocalManipulatorScreen extends HandledScreen<FocalManipulatorScreen
 
     private int computeCastAetherCost() {
         if (rootNode == null) return 0;
-        List<Identifier> effects = rootNode.collectEffects();
+        List<ResourceLocation> effects = rootNode.collectEffects();
         int total = 0;
-        for (Identifier id : effects) {
+        for (ResourceLocation id : effects) {
             SpellComponentDefinition def = FocalComponentRegistry.get(id);
             if (def != null) total += def.baseComplexity() * 5;
         }
@@ -338,6 +337,6 @@ public class FocalManipulatorScreen extends HandledScreen<FocalManipulatorScreen
     }
 
     public int guiLeft() {
-        return x;
+        return leftPos;
     }
 }

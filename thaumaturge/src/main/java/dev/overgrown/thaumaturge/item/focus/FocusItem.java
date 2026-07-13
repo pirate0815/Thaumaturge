@@ -1,9 +1,9 @@
 package dev.overgrown.thaumaturge.item.focus;
 
 import dev.overgrown.aspectslib.AspectsLib;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.util.Identifier;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * Contract for all three focus tiers (Lesser, Advanced, Greater).
@@ -45,26 +45,26 @@ public interface FocusItem {
      * <p>The default implementation reads the first aspect from the stack's
      * {@link dev.overgrown.aspectslib.aspects.data.AspectData}.
      */
-    Identifier getAspect(ItemStack stack);
+    ResourceLocation getAspect(ItemStack stack);
 
     /** Returns the AspectsLib modifier ID stored in NBT, or the stable default. */
-    default Identifier getModifier(ItemStack stack) {
-        NbtCompound nbt = stack.getNbt();
+    default ResourceLocation getModifier(ItemStack stack) {
+        CompoundTag nbt = stack.getTag();
         if (nbt != null && nbt.contains("Modifier")) {
-            Identifier parsed = Identifier.tryParse(nbt.getString("Modifier"));
+            ResourceLocation parsed = ResourceLocation.tryParse(nbt.getString("Modifier"));
             if (parsed != null) return parsed;
         }
         return getDefaultModifier();
     }
 
     /** Stores the modifier ID in the stack's NBT. */
-    default void setModifier(ItemStack stack, Identifier modifier) {
-        stack.getOrCreateNbt().putString("Modifier",
+    default void setModifier(ItemStack stack, ResourceLocation modifier) {
+        stack.getOrCreateTag().putString("Modifier",
                 modifier != null ? modifier.toString() : getDefaultModifier().toString());
     }
 
     /** The default modifier used when none has been applied. */
-    static Identifier getDefaultModifier() {
+    static ResourceLocation getDefaultModifier() {
         return AspectsLib.identifier("stable");
     }
 }

@@ -1,17 +1,16 @@
 package dev.overgrown.thaumaturge.spell.impl.potentia.render;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import dev.overgrown.thaumaturge.client.render.LaserRenderer;
 import dev.overgrown.thaumaturge.spell.impl.potentia.entity.SpellBoltEntity;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.entity.EntityRenderer;
-import net.minecraft.client.render.entity.EntityRendererFactory;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.math.random.Random;
-
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.phys.Vec3;
 import java.awt.*;
 
 @Environment(EnvType.CLIENT)
@@ -20,36 +19,34 @@ public class SpellBoltRenderer extends EntityRenderer<SpellBoltEntity> {
     private static final LaserRenderer LASER_RENDERER = new LaserRenderer(
             Color.WHITE);
 
-    public SpellBoltRenderer(EntityRendererFactory.Context ctx) {
+    public SpellBoltRenderer(EntityRendererProvider.Context ctx) {
         super(ctx);
     }
 
     @Override
-    public Identifier getTexture(SpellBoltEntity entity) {
-        return null;
-    }
+    public ResourceLocation getTextureLocation(SpellBoltEntity entity) {return null;}
 
     @Override
-    public void render(SpellBoltEntity entity, float yaw, float tickDelta, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light) {
+    public void render(SpellBoltEntity entity, float yaw, float tickDelta, PoseStack matrices, MultiBufferSource vertexConsumers, int light) {
         var caster = entity.getCaster();
 
         if (caster == null) {
             return;
         }
 
-        var originPos = caster.getLerpedPos(tickDelta).add(0, caster.getHeight() / 2.4F, 0);
+        var originPos = caster.getPosition(tickDelta).add(0, caster.getBbHeight() / 2.4F, 0);
 
-        matrices.push();
-        var entityPos = new Vec3d(entity.getX(), entity.getY(), entity.getZ());
-        var targetPos = originPos.add(entityPos.subtract(originPos).normalize().multiply(50));
+        matrices.pushPose();
+        var entityPos = new Vec3(entity.getX(), entity.getY(), entity.getZ());
+        var targetPos = originPos.add(entityPos.subtract(originPos).normalize().scale(50));
         this.translateToOrigin(matrices, entityPos, originPos);
         int segments = 20;
         float lengthMultiplier = (float) (entityPos.distanceTo(originPos) / originPos.distanceTo(targetPos));
         var spread = 10 / 16F;
 
-        var segmentPartVec = targetPos.subtract(originPos).multiply(1F / segments);
+        var segmentPartVec = targetPos.subtract(originPos).scale(1F / segments);
         var startVec = originPos;
-        var randomStart = Random.create(entity.getId());
+        var randomStart = RandomSource.create(entity.getId());
         var opacity = entity.getOpacity(tickDelta);
 
         for (int i = 0; i < segments; i++) {
@@ -58,29 +55,29 @@ public class SpellBoltRenderer extends EntityRenderer<SpellBoltEntity> {
             var currentProgress = lengthMultiplier <= startProgress ? 0F : (lengthMultiplier >= endProgress ? 1F : (lengthMultiplier - startProgress) / (endProgress - startProgress));
 
             if (currentProgress > 0F) {
-                var end = i == segments - 1 ? targetPos : originPos.add(segmentPartVec.multiply(i + 1)).add(randomizeVector(randomStart, spread));
+                var end = i == segments - 1 ? targetPos : originPos.add(segmentPartVec.scale(i + 1)).add(randomizeVector(randomStart, spread));
                 var offset = startVec.subtract(originPos);
 
-                matrices.push();
+                matrices.pushPose();
                 matrices.translate(offset.x, offset.y, offset.z);
                 LASER_RENDERER.opacity(opacity);
                 LASER_RENDERER.length((float) (startVec.distanceTo(end) * currentProgress));
                 LASER_RENDERER
                         .faceAndRender(matrices, vertexConsumers, startVec, end, 1, tickDelta);
-                matrices.pop();
+                matrices.popPose();
                 startVec = end;
             }
         }
 
-        matrices.pop();
+        matrices.popPose();
     }
 
-    private void translateToOrigin(MatrixStack matrixStack, Vec3d entityPos, Vec3d origin) {
+    private void translateToOrigin(PoseStack matrixStack, Vec3 entityPos, Vec3 origin) {
         var delta = origin.subtract(entityPos);
         matrixStack.translate(delta.x, delta.y, delta.z);
     }
 
-    private static Vec3d randomizeVector(Random random, float spread) {
-        return new Vec3d((random.nextFloat() - 0.5F) * 2F * spread, (random.nextFloat() - 0.5F) * 2F * spread, (random.nextFloat() - 0.5F) * 2F * spread);
+    private static Vec3 randomizeVector(RandomSource random, float spread) {
+        return new Vec3((random.nextFloat() - 0.5F) * 2F * spread, (random.nextFloat() - 0.5F) * 2F * spread, (random.nextFloat() - 0.5F) * 2F * spread);
     }
 }

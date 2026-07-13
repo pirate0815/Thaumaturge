@@ -5,13 +5,13 @@ import dev.overgrown.thaumaturge.networking.GauntletCastPackets;
 import dev.overgrown.thaumaturge.spell.input.GauntletInput;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.option.GameOptions;
-import net.minecraft.item.ItemStack;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.Hand;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -36,16 +36,16 @@ import java.util.List;
  * problems of server-side packet interception.
  */
 @Environment(EnvType.CLIENT)
-@Mixin(MinecraftClient.class)
+@Mixin(Minecraft.class)
 public abstract class GauntletComboMixin {
 
     @Shadow
     @Nullable
-    public ClientPlayerEntity player;
+    public LocalPlayer player;
 
     @Shadow
     @Final
-    public GameOptions options;
+    public Options options;
 
     @Unique
     private final List<GauntletInput> thaumaturge$pattern = new ArrayList<>(3);
@@ -75,10 +75,10 @@ public abstract class GauntletComboMixin {
 
     /** Left-click -> LEFT input */
     @Inject(
-            method = "handleInputEvents",
+            method = "handleKeybinds",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/client/MinecraftClient;doAttack()Z",
+                    target = "Lnet/minecraft/client/Minecraft;startAttack()Z",
                     ordinal = 0
             ),
             cancellable = true
@@ -92,10 +92,10 @@ public abstract class GauntletComboMixin {
 
     /** Right-click → RIGHT input */
     @Inject(
-            method = "handleInputEvents",
+            method = "handleKeybinds",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/client/MinecraftClient;doItemUse()V",
+                    target = "Lnet/minecraft/client/Minecraft;startUseItem()V",
                     ordinal = 0
             ),
             cancellable = true
@@ -104,7 +104,7 @@ public abstract class GauntletComboMixin {
         if (!thaumaturge$isHoldingGauntlet()) return;
 
         // Allow sneak+right-click to pass through for faucet management
-        if (player.isSneaking()) return;
+        if (player.isShiftKeyDown()) return;
 
         thaumaturge$addInput(GauntletInput.RIGHT);
         ci.cancel();
@@ -112,10 +112,10 @@ public abstract class GauntletComboMixin {
 
     /** Cancel continuous mining/use while building a combo */
     @Inject(
-            method = "handleInputEvents",
+            method = "handleKeybinds",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/client/MinecraftClient;handleBlockBreaking(Z)V"
+                    target = "Lnet/minecraft/client/Minecraft;continueAttack(Z)V"
             ),
             cancellable = true
     )
@@ -129,7 +129,7 @@ public abstract class GauntletComboMixin {
     @Unique
     private boolean thaumaturge$isHoldingGauntlet() {
         if (player == null || player.isSpectator()) return false;
-        return player.getMainHandStack().getItem() instanceof ResonanceGauntletItem;
+        return player.getMainHandItem().getItem() instanceof ResonanceGauntletItem;
     }
 
     @Unique
@@ -138,16 +138,16 @@ public abstract class GauntletComboMixin {
         thaumaturge$pattern.add(input);
 
         // Visual + audio feedback
-        player.swingHand(Hand.MAIN_HAND);
-        player.getWorld().playSound(player, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.UI_BUTTON_CLICK.value(), SoundCategory.PLAYERS, 0.5f,
+        player.swing(InteractionHand.MAIN_HAND);
+        player.level().playSound(player, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 0.5f,
                 input == GauntletInput.RIGHT ? 1.1f : 1.3f);
 
         // When 3 inputs collected, resolve and send
         if (thaumaturge$pattern.size() >= 3) {
             int slotIndex = thaumaturge$resolveSlot();
             if (slotIndex >= 0) {
-                ItemStack stack = player.getMainHandStack();
+                ItemStack stack = player.getMainHandItem();
                 ResonanceGauntletItem gauntlet = (ResonanceGauntletItem) stack.getItem();
                 if (slotIndex < gauntlet.getFocusSlots()) {
                     GauntletCastPackets.sendCast(slotIndex);

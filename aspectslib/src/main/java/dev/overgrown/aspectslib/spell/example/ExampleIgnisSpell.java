@@ -10,12 +10,11 @@ import dev.overgrown.aspectslib.spell.cost.SpellDuration;
 import dev.overgrown.aspectslib.spell.cost.SpellRange;
 import dev.overgrown.aspectslib.spell.math.SpellMath;
 import dev.overgrown.aspectslib.spell.notation.TerminationCondition;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Vec3d;
-
 import java.util.List;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * A fully worked example spell implementing the complete Codex spell system.
@@ -44,10 +43,10 @@ import java.util.List;
  */
 public final class ExampleIgnisSpell extends Spell {
 
-    public static final Identifier ID = AspectsLib.identifier("example_ignis");
+    public static final ResourceLocation ID = AspectsLib.identifier("example_ignis");
 
-    private static final Identifier IGN = AspectsLib.identifier("ignis");
-    private static final Identifier POT = AspectsLib.identifier("potentia");
+    private static final ResourceLocation IGN = AspectsLib.identifier("ignis");
+    private static final ResourceLocation POT = AspectsLib.identifier("potentia");
 
     public ExampleIgnisSpell() {
         // POINT shape — the bolt itself is a projectile; AoE is determined
@@ -56,7 +55,7 @@ public final class ExampleIgnisSpell extends Spell {
     }
 
     @Override
-    public Identifier getId() {
+    public ResourceLocation getId() {
         return ID;
     }
 
@@ -103,7 +102,7 @@ public final class ExampleIgnisSpell extends Spell {
         if (targets.isEmpty()) return false;
 
         double potency    = ctx.getMetadata().getPotency();
-        Vec3d  castOrigin = ctx.getCastOrigin();
+        Vec3  castOrigin = ctx.getCastOrigin();
         double maxRange   = ctx.getMetadata().getRange();
 
         int targetCount = 0;
@@ -123,13 +122,13 @@ public final class ExampleIgnisSpell extends Spell {
 
             // Apply distance falloff (quadratic)
             float damage = SpellMath.applyFalloff(
-                    rawDamage, castOrigin, target.getPos(),
+                    rawDamage, castOrigin, target.position(),
                     maxRange, SpellMath.FalloffType.QUADRATIC
             );
 
             if (damage > 0) {
-                living.setOnFireFor(3);
-                living.damage(ctx.getWorld().getDamageSources().magic(), damage);
+                living.setSecondsOnFire(3);
+                living.hurt(ctx.getWorld().damageSources().magic(), damage);
                 targetCount++;
             }
         }
@@ -144,8 +143,8 @@ public final class ExampleIgnisSpell extends Spell {
         // High Auram (e.g. > 200 current) indicates a Ley Node proximity.
         var chunkData = dev.overgrown.aspectslib.aether.AetherManager
                 .getAetherData(ctx.getWorld(),
-                        new net.minecraft.util.math.ChunkPos(
-                                net.minecraft.util.math.BlockPos.ofFloored(ctx.getCastOrigin())));
+                        new net.minecraft.world.level.ChunkPos(
+                                net.minecraft.core.BlockPos.containing(ctx.getCastOrigin())));
         int auramCurrent = chunkData.getCurrentAether(AspectsLib.identifier("auram"));
         return auramCurrent >= 200;
     }
@@ -154,8 +153,8 @@ public final class ExampleIgnisSpell extends Spell {
         // Check for Gelum (Volatile pair with Ignis) in the environment
         var chunkData = dev.overgrown.aspectslib.aether.AetherManager
                 .getAetherData(ctx.getWorld(),
-                        new net.minecraft.util.math.ChunkPos(
-                                net.minecraft.util.math.BlockPos.ofFloored(ctx.getCastOrigin())));
+                        new net.minecraft.world.level.ChunkPos(
+                                net.minecraft.core.BlockPos.containing(ctx.getCastOrigin())));
         int gelumLevel = chunkData.getCurrentAether(AspectsLib.identifier("gelum"));
         int ignisLevel = chunkData.getCurrentAether(AspectsLib.identifier("ignis"));
 

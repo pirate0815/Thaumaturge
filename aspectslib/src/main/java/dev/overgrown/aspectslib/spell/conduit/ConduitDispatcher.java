@@ -5,22 +5,21 @@ import dev.overgrown.aspectslib.spell.Spell;
 import dev.overgrown.aspectslib.spell.SpellContext;
 import dev.overgrown.aspectslib.spell.SpellRegistry;
 import dev.overgrown.aspectslib.spell.modifier.SpellModifier;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
-
 import java.util.Collections;
 import java.util.List;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 public final class ConduitDispatcher {
 
     private ConduitDispatcher() {}
 
     public static boolean dispatch(LivingEntity caster, ItemStack conduitStack) {
-        if (!(caster.getWorld() instanceof ServerWorld serverWorld)) {
+        if (!(caster.level() instanceof ServerLevel serverWorld)) {
             AspectsLib.LOGGER.warn("ConduitDispatcher.dispatch called on client side — ignored.");
             return false;
         }
@@ -28,22 +27,22 @@ public final class ConduitDispatcher {
     }
 
     public static boolean dispatch(LivingEntity caster, ItemStack conduitStack,
-                                   ServerWorld serverWorld) {
+                                   ServerLevel serverWorld) {
         return dispatchInternal(caster, conduitStack, serverWorld);
     }
 
     private static boolean dispatchInternal(LivingEntity caster,
                                             ItemStack conduitStack,
-                                            ServerWorld world) {
+                                            ServerLevel world) {
         if (!ConduitRegistry.isValidConduit(conduitStack)) {
             AspectsLib.LOGGER.debug("Dispatch rejected: {} is not a valid conduit.",
-                    conduitStack.getItem().getTranslationKey());
+                    conduitStack.getItem().getDescriptionId());
             return false;
         }
 
-        var spellIdStr = conduitStack.getOrCreateNbt().getString("SpellId");
+        var spellIdStr = conduitStack.getOrCreateTag().getString("SpellId");
         var spellId    = spellIdStr.isBlank() ? null
-                : net.minecraft.util.Identifier.tryParse(spellIdStr);
+                : net.minecraft.resources.ResourceLocation.tryParse(spellIdStr);
 
         if (conduitStack.getItem() instanceof IConduit ic) {
             spellId = ic.getStoredSpellId(conduitStack);
@@ -67,7 +66,7 @@ public final class ConduitDispatcher {
 
         List<SpellModifier> modifiers = resolveModifiers(conduitStack);
 
-        Vec3d castOrigin = caster.getEyePos();
+        Vec3 castOrigin = caster.getEyePosition();
         SpellContext ctx = buildContext(world, caster, castOrigin, conduitStack, modifiers, spell);
 
         boolean succeeded = spell.cast(ctx);
@@ -86,29 +85,29 @@ public final class ConduitDispatcher {
         return Collections.emptyList();
     }
 
-    private static SpellContext buildContext(ServerWorld world,
+    private static SpellContext buildContext(ServerLevel world,
                                              LivingEntity caster,
-                                             Vec3d castOrigin,
+                                             Vec3 castOrigin,
                                              ItemStack conduitStack,
                                              List<SpellModifier> modifiers,
                                              Spell spell) {
         double range = spell.getBaseMetadata().getRange();
-        Vec3d lookDir = caster.getRotationVec(1.0f);
-        Vec3d rayEnd  = castOrigin.add(lookDir.multiply(range));
+        Vec3 lookDir = caster.getViewVector(1.0f);
+        Vec3 rayEnd  = castOrigin.add(lookDir.scale(range));
 
-        Box sweepBox = caster.getBoundingBox()
-                .stretch(lookDir.multiply(range))
-                .expand(1.0);
+        AABB sweepBox = caster.getBoundingBox()
+                .expandTowards(lookDir.scale(range))
+                .inflate(1.0);
 
         Entity primaryTarget = null;
         double closestSq     = range * range + 1;
 
-        for (Entity candidate : world.getOtherEntities(caster, sweepBox,
+        for (Entity candidate : world.getEntities(caster, sweepBox,
                 e -> e instanceof LivingEntity && e.isAlive())) {
-            Box expandedBox = candidate.getBoundingBox().expand(0.3);
-            var hitResult   = expandedBox.raycast(castOrigin, rayEnd);
+            AABB expandedBox = candidate.getBoundingBox().inflate(0.3);
+            var hitResult   = expandedBox.clip(castOrigin, rayEnd);
             if (hitResult.isPresent()) {
-                double dSq = castOrigin.squaredDistanceTo(hitResult.get());
+                double dSq = castOrigin.distanceToSqr(hitResult.get());
                 if (dSq < closestSq) {
                     closestSq     = dSq;
                     primaryTarget = candidate;

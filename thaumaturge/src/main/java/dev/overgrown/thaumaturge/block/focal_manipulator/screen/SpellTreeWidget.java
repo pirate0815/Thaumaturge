@@ -4,23 +4,22 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import dev.overgrown.thaumaturge.spell.focal.Socket;
 import dev.overgrown.thaumaturge.spell.focal.SpellComponentDefinition;
 import dev.overgrown.thaumaturge.spell.focal.SpellNode;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.Drawable;
-import net.minecraft.client.gui.Element;
-import net.minecraft.client.gui.Selectable;
-import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Renderable;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.narration.NarratableEntry;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Renders the spell tree as a top-down branching layout. Root is centered at the top; children branch downward.
  * Left-click selects a node, right-click removes it and all descendants.
  */
-public class SpellTreeWidget implements Drawable, Element, Selectable {
+public class SpellTreeWidget implements Renderable, GuiEventListener, NarratableEntry {
 
     private static final int ICON_SIZE = 16;
     private static final int H_GAP = 4;
@@ -118,7 +117,7 @@ public class SpellTreeWidget implements Drawable, Element, Selectable {
 
     /** Rendering */
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
         // Background
         context.fill(x, y, x + width, y + height, 0x40000000);
         context.enableScissor(x, y, x + width, y + height);
@@ -193,10 +192,10 @@ public class SpellTreeWidget implements Drawable, Element, Selectable {
             }
 
             // Draw the aspect icon (including root)
-            Identifier icon = def.icon();
+            ResourceLocation icon = def.icon();
             if (icon != null) {
                 RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-                context.drawTexture(icon, drawX, drawY, 0, 0, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE);
+                context.blit(icon, drawX, drawY, 0, 0, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE);
             }
 
             // Type border indicator (subtle 1px colored border on bottom)
@@ -232,26 +231,26 @@ public class SpellTreeWidget implements Drawable, Element, Selectable {
         if (hoveredNode != null) {
             SpellComponentDefinition def = hoveredNode.node.getDefinition();
             if (def != null) {
-                List<Text> tooltip = new ArrayList<>();
-                tooltip.add(Text.literal(def.name()));
+                List<Component> tooltip = new ArrayList<>();
+                tooltip.add(Component.literal(def.name()));
                 String typeStr = switch (def.type()) {
                     case MEDIUM -> "§9Medium";
                     case EFFECT -> "§cEffect";
                     case MODIFIER -> "§aModifier";
                 };
-                tooltip.add(Text.literal(typeStr));
-                tooltip.add(Text.literal("§7Cost: " + def.baseComplexity()));
+                tooltip.add(Component.literal(typeStr));
+                tooltip.add(Component.literal("§7Cost: " + def.baseComplexity()));
                 if (!def.provides().isEmpty()) {
                     StringBuilder sb = new StringBuilder("§7Provides: ");
                     for (Socket s : def.provides()) sb.append(s.name().toLowerCase()).append(" ");
-                    tooltip.add(Text.literal(sb.toString().trim()));
+                    tooltip.add(Component.literal(sb.toString().trim()));
                 }
                 if (!def.requires().isEmpty()) {
                     StringBuilder sb = new StringBuilder("§7Requires: ");
                     for (Socket s : def.requires()) sb.append(s.name().toLowerCase()).append(" ");
-                    tooltip.add(Text.literal(sb.toString().trim()));
+                    tooltip.add(Component.literal(sb.toString().trim()));
                 }
-                context.drawTooltip(MinecraftClient.getInstance().textRenderer, tooltip, mouseX, mouseY);
+                context.renderComponentTooltip(Minecraft.getInstance().font, tooltip, mouseX, mouseY);
             }
         }
     }
@@ -317,12 +316,12 @@ public class SpellTreeWidget implements Drawable, Element, Selectable {
     }
 
     @Override
-    public SelectionType getType() {
-        return SelectionType.NONE;
+    public NarrationPriority narrationPriority() {
+        return NarrationPriority.NONE;
     }
 
     @Override
-    public void appendNarrations(NarrationMessageBuilder builder) {}
+    public void updateNarration(NarrationElementOutput builder) {}
 
     /** Layout data */
     private record LayoutNode(SpellNode node, int x, int y) {}

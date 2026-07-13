@@ -1,14 +1,13 @@
 package dev.overgrown.aspectslib.spell.conduit;
 
 import dev.overgrown.aspectslib.AspectsLib;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
-
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * Tracks which items are permitted as conduits for spell-casting.
@@ -33,7 +32,7 @@ import java.util.Set;
  */
 public final class ConduitRegistry {
 
-    private static final Set<Identifier> REGISTERED_IDS = new HashSet<>();
+    private static final Set<ResourceLocation> REGISTERED_IDS = new HashSet<>();
 
     private ConduitRegistry() {}
 
@@ -43,7 +42,7 @@ public final class ConduitRegistry {
      * to implement {@link IConduit}; it will simply be allowed through the
      * "is this a conduit?" gate.
      */
-    public static void register(Identifier itemId) {
+    public static void register(ResourceLocation itemId) {
         if (itemId != null) {
             REGISTERED_IDS.add(itemId);
             AspectsLib.LOGGER.debug("Registered conduit item: {}", itemId);
@@ -51,7 +50,7 @@ public final class ConduitRegistry {
     }
 
     /** Removes an item identifier from the conduit allow-list. */
-    public static void unregister(Identifier itemId) {
+    public static void unregister(ResourceLocation itemId) {
         REGISTERED_IDS.remove(itemId);
     }
 
@@ -64,14 +63,14 @@ public final class ConduitRegistry {
      * <ol>
      *   <li>The item implements {@link IConduit} directly.</li>
      *   <li>The item's registry identifier has been explicitly registered via
-     *       {@link #register(Identifier)}.</li>
+     *       {@link #register(ResourceLocation)}.</li>
      * </ol>
      */
     public static boolean isValidConduit(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return false;
         Item item = stack.getItem();
         if (item instanceof IConduit) return true;
-        Identifier id = Registries.ITEM.getId(item);
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
         return REGISTERED_IDS.contains(id);
     }
 
@@ -79,16 +78,16 @@ public final class ConduitRegistry {
     public static boolean isValidConduit(Item item) {
         if (item == null) return false;
         if (item instanceof IConduit) return true;
-        return REGISTERED_IDS.contains(Registries.ITEM.getId(item));
+        return REGISTERED_IDS.contains(BuiltInRegistries.ITEM.getKey(item));
     }
 
     /** Checks by identifier alone (no item lookup). */
-    public static boolean isRegisteredById(Identifier id) {
+    public static boolean isRegisteredById(ResourceLocation id) {
         return REGISTERED_IDS.contains(id);
     }
 
     /** Returns an unmodifiable view of explicitly registered item ids. */
-    public static Set<Identifier> getRegisteredIds() {
+    public static Set<ResourceLocation> getRegisteredIds() {
         return Collections.unmodifiableSet(REGISTERED_IDS);
     }
 

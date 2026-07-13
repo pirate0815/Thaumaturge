@@ -5,11 +5,10 @@ import com.google.gson.JsonElement;
 import dev.overgrown.aspectslib.AspectsLib;
 import com.mojang.serialization.JsonOps;
 import net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener;
-import net.minecraft.resource.JsonDataLoader;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.profiler.Profiler;
-
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
+import net.minecraft.util.profiling.ProfilerFiller;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -32,14 +31,14 @@ import java.util.concurrent.atomic.AtomicInteger;
  * }
  * }</pre>
  */
-public class AspectManager extends JsonDataLoader implements IdentifiableResourceReloadListener {
+public class AspectManager extends SimpleJsonResourceReloadListener implements IdentifiableResourceReloadListener {
 
     private static final Gson GSON = new Gson();
 
     /**
      * This parameter holds the Names of aspects against their registration Identifiers.
      */
-    public static Map<String, Identifier> NAME_TO_ID = new HashMap<>();
+    public static Map<String, ResourceLocation> NAME_TO_ID = new HashMap<>();
 
     /**
      * Instantiate the AspectManager
@@ -53,15 +52,15 @@ public class AspectManager extends JsonDataLoader implements IdentifiableResourc
      * Gets called every time datapacks reload.
      */
     @Override
-    protected void apply(Map<Identifier, JsonElement> prepared, ResourceManager manager, Profiler profiler) {
+    protected void apply(Map<ResourceLocation, JsonElement> prepared, ResourceManager manager, ProfilerFiller profiler) {
         // Clear existing data
         ModRegistries.ASPECTS.clear();
         NAME_TO_ID.clear();
         
         // Load aspects from datapack files
         AtomicInteger loadedCount = new AtomicInteger();
-        for (Map.Entry<Identifier, JsonElement> entry : prepared.entrySet()) {
-            Identifier id = entry.getKey();
+        for (Map.Entry<ResourceLocation, JsonElement> entry : prepared.entrySet()) {
+            ResourceLocation id = entry.getKey();
             JsonElement json = entry.getValue();
 
             Aspect.CODEC.parse(JsonOps.INSTANCE, json)
@@ -78,7 +77,7 @@ public class AspectManager extends JsonDataLoader implements IdentifiableResourc
     }
 
     @Override
-    public Identifier getFabricId() {
+    public ResourceLocation getFabricId() {
         return AspectsLib.identifier("aspects");
     }
 }

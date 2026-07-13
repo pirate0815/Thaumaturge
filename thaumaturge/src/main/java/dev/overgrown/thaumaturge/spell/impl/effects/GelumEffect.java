@@ -4,28 +4,27 @@ import dev.overgrown.aspectslib.AspectsLib;
 import dev.overgrown.aspectslib.spell.cost.SpellDuration;
 import dev.overgrown.aspectslib.spell.cost.SpellRange;
 import dev.overgrown.thaumaturge.spell.component.GauntletSpellEffect;
-import net.minecraft.block.Blocks;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-
 import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.block.Blocks;
 
 /**
  * Gelum (Frost) — Deals projectile damage, applies Slowness, freezes Water into Frosted Ice.
  */
 public class GelumEffect implements GauntletSpellEffect {
 
-    private static final Identifier ID = AspectsLib.identifier("gelum");
+    private static final ResourceLocation ID = AspectsLib.identifier("gelum");
 
     @Override
-    public Identifier getAspectId() { return ID; }
+    public ResourceLocation getAspectId() { return ID; }
 
     @Override
-    public Map<Identifier, Integer> getAspectIntensities() {
+    public Map<ResourceLocation, Integer> getAspectIntensities() {
         return Map.of(ID, 5);
     }
 
@@ -48,18 +47,18 @@ public class GelumEffect implements GauntletSpellEffect {
 
         for (Entity target : ctx.entityTargets()) {
             if (target instanceof LivingEntity living) {
-                living.damage(ctx.world().getDamageSources().magic(), damage);
-                living.addStatusEffect(new StatusEffectInstance(
-                        StatusEffects.SLOWNESS, slowDuration, slowAmplifier));
+                living.hurt(ctx.world().damageSources().magic(), damage);
+                living.addEffect(new MobEffectInstance(
+                        MobEffects.MOVEMENT_SLOWDOWN, slowDuration, slowAmplifier));
                 acted = true;
 
                 // Freeze nearby water blocks around the target
-                BlockPos center = target.getBlockPos();
+                BlockPos center = target.blockPosition();
                 for (int dx = -2; dx <= 2; dx++) {
                     for (int dz = -2; dz <= 2; dz++) {
-                        BlockPos pos = center.add(dx, -1, dz);
-                        if (ctx.world().getBlockState(pos).isOf(Blocks.WATER)) {
-                            ctx.world().setBlockState(pos, Blocks.FROSTED_ICE.getDefaultState());
+                        BlockPos pos = center.offset(dx, -1, dz);
+                        if (ctx.world().getBlockState(pos).is(Blocks.WATER)) {
+                            ctx.world().setBlockAndUpdate(pos, Blocks.FROSTED_ICE.defaultBlockState());
                         }
                     }
                 }
@@ -71,9 +70,9 @@ public class GelumEffect implements GauntletSpellEffect {
             for (BlockPos target : ctx.blockTargets()) {
                 for (int dx = -2; dx <= 2; dx++) {
                     for (int dz = -2; dz <= 2; dz++) {
-                        BlockPos pos = target.add(dx, 0, dz);
-                        if (ctx.world().getBlockState(pos).isOf(Blocks.WATER)) {
-                            ctx.world().setBlockState(pos, Blocks.FROSTED_ICE.getDefaultState());
+                        BlockPos pos = target.offset(dx, 0, dz);
+                        if (ctx.world().getBlockState(pos).is(Blocks.WATER)) {
+                            ctx.world().setBlockAndUpdate(pos, Blocks.FROSTED_ICE.defaultBlockState());
                             acted = true;
                         }
                     }

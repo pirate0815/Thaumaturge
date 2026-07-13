@@ -1,30 +1,30 @@
 package dev.overgrown.thaumaturge.block.aspect_clusters;
 
-import net.minecraft.block.BlockState;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.particle.DefaultParticleType;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 public class AerClusterBlock extends AspectClusterBlock {
-    public AerClusterBlock(Settings settings) {
+    public AerClusterBlock(Properties settings) {
         super(settings);
     }
 
     @Override
-    protected DefaultParticleType getParticleType() {
+    protected SimpleParticleType getParticleType() {
         return ParticleTypes.CLOUD;
     }
 
     @Override
-    protected void triggerBreakEffect(World world, BlockPos pos, BlockState state, PlayerEntity player) {
+    protected void triggerBreakEffect(Level world, BlockPos pos, BlockState state, Player player) {
         // Launch entities upward
-        world.getOtherEntities(null, new Box(pos.add(-10, -10, -10), pos.add(10, 10, 10))).forEach(entity -> {
-            if (entity.squaredDistanceTo(Vec3d.ofCenter(pos)) <= 25.0) { // 5 block radius
-                entity.addVelocity(0, 1.5, 0); // Launch upward
+        world.getEntities(null, new AABB(pos.offset(-10, -10, -10), pos.offset(10, 10, 10))).forEach(entity -> {
+            if (entity.distanceToSqr(Vec3.atCenterOf(pos)) <= 25.0) { // 5 block radius
+                entity.push(0, 1.5, 0); // Launch upward
             }
         });
     }

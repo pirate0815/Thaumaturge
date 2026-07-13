@@ -1,39 +1,39 @@
 package dev.overgrown.thaumaturge.block.aspect_clusters;
 
-import net.minecraft.block.BlockState;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.particle.DefaultParticleType;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 public class AquaClusterBlock extends AspectClusterBlock {
-    public AquaClusterBlock(Settings settings) {
+    public AquaClusterBlock(Properties settings) {
         super(settings);
     }
 
     @Override
-    protected DefaultParticleType getParticleType() {
+    protected SimpleParticleType getParticleType() {
         return ParticleTypes.DRIPPING_WATER;
     }
 
     @Override
-    protected void triggerBreakEffect(World world, BlockPos pos, BlockState state, PlayerEntity player) {
+    protected void triggerBreakEffect(Level world, BlockPos pos, BlockState state, Player player) {
         // Extinguish fires and create water in nearby areas
-        BlockPos.iterateOutwards(pos, 4, 4, 4).forEach(blockPos -> {
-            if (world.getBlockState(blockPos).isOf(net.minecraft.block.Blocks.FIRE)) {
+        BlockPos.withinManhattan(pos, 4, 4, 4).forEach(blockPos -> {
+            if (world.getBlockState(blockPos).is(net.minecraft.world.level.block.Blocks.FIRE)) {
                 world.removeBlock(blockPos, false);
             } else if (world.getBlockState(blockPos).isAir() && world.random.nextFloat() < 0.3f) {
-                world.setBlockState(blockPos, net.minecraft.block.Blocks.WATER.getDefaultState());
+                world.setBlockAndUpdate(blockPos, net.minecraft.world.level.block.Blocks.WATER.defaultBlockState());
             }
         });
 
         // Extinguish entities
-        world.getOtherEntities(null, new Box(pos.add(-10, -10, -10), pos.add(10, 10, 10))).forEach(entity -> {
-            if (entity.squaredDistanceTo(Vec3d.ofCenter(pos)) <= 25.0 && entity.isOnFire()) {
-                entity.extinguish();
+        world.getEntities(null, new AABB(pos.offset(-10, -10, -10), pos.offset(10, 10, 10))).forEach(entity -> {
+            if (entity.distanceToSqr(Vec3.atCenterOf(pos)) <= 25.0 && entity.isOnFire()) {
+                entity.clearFire();
             }
         });
     }

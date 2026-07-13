@@ -2,20 +2,20 @@ package dev.overgrown.aspectslib.entity.aura_node.world;
 
 import dev.overgrown.aspectslib.entity.aura_node.AuraNodeEntity;
 import dev.overgrown.aspectslib.registry.ModEntities;
-import net.minecraft.block.BlockState;
-import net.minecraft.fluid.FluidState;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.random.Random;
-import net.minecraft.world.SpawnHelper;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.NaturalSpawner;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
 
 public class AuraNodeSpawner {
-    public static void spawnNodes(ServerWorld world, boolean spawnMonsters, boolean spawnAnimals) {
+    public static void spawnNodes(ServerLevel world, boolean spawnMonsters, boolean spawnAnimals) {
         if (!spawnMonsters) return;
 
-        Random random = world.getRandom();
-        ChunkPos spawnChunk = new ChunkPos(world.getSpawnPos());
+        RandomSource random = world.getRandom();
+        ChunkPos spawnChunk = new ChunkPos(world.getSharedSpawnPos());
 
         for (int i = 0; i < 3; i++) { // Try 3 times per chunk
             // Calculate random position near spawn
@@ -33,7 +33,7 @@ public class AuraNodeSpawner {
             // Check if position is valid for spawning
             BlockState blockState = world.getBlockState(pos);
             FluidState fluidState = world.getFluidState(pos);
-            if (!SpawnHelper.isClearForSpawn(world, pos, blockState, fluidState, ModEntities.AURA_NODE)) continue;
+            if (!NaturalSpawner.isValidEmptySpawnBlock(world, pos, blockState, fluidState, ModEntities.AURA_NODE)) continue;
 
             // Determine node type
             AuraNodeEntity.NodeType nodeType;
@@ -54,11 +54,11 @@ public class AuraNodeSpawner {
 
             // Create and spawn node
             AuraNodeEntity node = new AuraNodeEntity(ModEntities.AURA_NODE, world);
-            node.setPosition(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+            node.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
             node.setNodeType(nodeType);
             node.initializeAspects(random);
 
-            world.spawnEntity(node);
+            world.addFreshEntity(node);
         }
     }
 }

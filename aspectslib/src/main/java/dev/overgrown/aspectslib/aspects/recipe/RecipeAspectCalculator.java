@@ -5,16 +5,16 @@ import dev.overgrown.aspectslib.aspects.data.AspectData;
 import dev.overgrown.aspectslib.aspects.data.BlockAspectRegistry;
 import dev.overgrown.aspectslib.aspects.data.ItemAspectRegistry;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
-import net.minecraft.block.Block;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.recipe.*;
-import net.minecraft.registry.Registries;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.*;
+import net.minecraft.world.level.block.Block;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -26,35 +26,35 @@ public class RecipeAspectCalculator {
     private final MinecraftServer server;
     private final RecipeManager recipeManager;
     
-    private final Map<Identifier, AspectData> calculatedAspects = new ConcurrentHashMap<>();
-    private final Map<Identifier, RecipeNode> recipeGraph = new ConcurrentHashMap<>();
-    private final Set<Identifier> baseItems = ConcurrentHashMap.newKeySet();
-    private final Set<Identifier> processingItems = ConcurrentHashMap.newKeySet();
-    private final Map<Identifier, Integer> itemDepths = new ConcurrentHashMap<>();
+    private final Map<ResourceLocation, AspectData> calculatedAspects = new ConcurrentHashMap<>();
+    private final Map<ResourceLocation, RecipeNode> recipeGraph = new ConcurrentHashMap<>();
+    private final Set<ResourceLocation> baseItems = ConcurrentHashMap.newKeySet();
+    private final Set<ResourceLocation> processingItems = ConcurrentHashMap.newKeySet();
+    private final Map<ResourceLocation, Integer> itemDepths = new ConcurrentHashMap<>();
     
     private static class RecipeNode {
-        final Identifier itemId;
+        final ResourceLocation itemId;
         final Set<RecipeEntry> recipes = ConcurrentHashMap.newKeySet();
-        final Set<Identifier> dependencies = ConcurrentHashMap.newKeySet();
-        final Set<Identifier> dependents = ConcurrentHashMap.newKeySet();
+        final Set<ResourceLocation> dependencies = ConcurrentHashMap.newKeySet();
+        final Set<ResourceLocation> dependents = ConcurrentHashMap.newKeySet();
         volatile AspectData cachedAspects = null;
         volatile boolean isProcessing = false;
         volatile boolean isProcessed = false;
         volatile int depth = 0;
         
-        RecipeNode(Identifier itemId) {
+        RecipeNode(ResourceLocation itemId) {
             this.itemId = itemId;
         }
     }
     
     private static class RecipeEntry {
         final Recipe<?> recipe;
-        final List<Identifier> ingredients;
-        final Map<Identifier, Integer> ingredientCounts;
+        final List<ResourceLocation> ingredients;
+        final Map<ResourceLocation, Integer> ingredientCounts;
         final int outputCount;
         final RecipeType<?> type;
         
-        RecipeEntry(Recipe<?> recipe, List<Identifier> ingredients, Map<Identifier, Integer> counts, int outputCount) {
+        RecipeEntry(Recipe<?> recipe, List<ResourceLocation> ingredients, Map<ResourceLocation, Integer> counts, int outputCount) {
             this.recipe = recipe;
             this.ingredients = ingredients;
             this.ingredientCounts = counts;
@@ -88,8 +88,8 @@ public class RecipeAspectCalculator {
                 duration, calculatedAspects.size(), recipeGraph.size());
         AspectsLib.LOGGER.info(message);
         
-        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
-            player.sendMessage(Text.literal("§a[AspectsLib] " + message), false);
+        for (Player player : server.getPlayerList().getPlayers()) {
+            player.displayClientMessage(Component.literal("§a[AspectsLib] " + message), false);
         }
     }
     
@@ -103,18 +103,18 @@ public class RecipeAspectCalculator {
     
     private void identifyBaseItems() {
         int checked = 0;
-        for (Item item : Registries.ITEM) {
+        for (Item item : BuiltInRegistries.ITEM) {
             if (item == Items.AIR) continue;
             
-            Identifier itemId = Registries.ITEM.getId(item);
+            ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(item);
             
             // Check ItemAspectRegistry (includes tag-based aspects)
             AspectData existingAspects = ItemAspectRegistry.get(itemId);
             
             // Also check block registry for block items
-            if ((existingAspects == null || existingAspects.isEmpty()) && item instanceof net.minecraft.item.BlockItem blockItem) {
+            if ((existingAspects == null || existingAspects.isEmpty()) && item instanceof net.minecraft.world.item.BlockItem blockItem) {
                 Block block = blockItem.getBlock();
-                Identifier blockId = Registries.BLOCK.getId(block);
+                ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(block);
                 AspectData blockAspects = BlockAspectRegistry.get(blockId);
                 if (blockAspects != null && !blockAspects.isEmpty()) {
                     existingAspects = blockAspects;
@@ -134,20 +134,20 @@ public class RecipeAspectCalculator {
     }
     
     private void buildRecipeGraph() {
-        Collection<Recipe<?>> allRecipes = recipeManager.values();
+        Collection<Recipe<?>> allRecipes = recipeManager.getRecipes();
         
         for (Recipe<?> recipe : allRecipes) {
             if (!isValidRecipe(recipe)) continue;
             
             try {
-                ItemStack output = recipe.getOutput(server.getRegistryManager());
+                ItemStack output = recipe.getResultItem(server.registryAccess());
                 if (output == null || output.isEmpty()) continue;
                 
-                Identifier outputId = Registries.ITEM.getId(output.getItem());
+                ResourceLocation outputId = BuiltInRegistries.ITEM.getKey(output.getItem());
                 RecipeNode node = recipeGraph.computeIfAbsent(outputId, RecipeNode::new);
                 
-                List<Identifier> ingredientIds = new ArrayList<>();
-                Map<Identifier, Integer> ingredientCounts = new HashMap<>();
+                List<ResourceLocation> ingredientIds = new ArrayList<>();
+                Map<ResourceLocation, Integer> ingredientCounts = new HashMap<>();
                 
                 
                 if (recipe instanceof ShapedRecipe shaped) {
@@ -157,7 +157,7 @@ public class RecipeAspectCalculator {
                 } else if (recipe instanceof SmeltingRecipe || recipe instanceof BlastingRecipe || 
                           recipe instanceof SmokingRecipe || recipe instanceof CampfireCookingRecipe) {
                     extractIngredientsFromCooking(recipe, ingredientIds, ingredientCounts);
-                } else if (recipe instanceof StonecuttingRecipe stonecutting) {
+                } else if (recipe instanceof StonecutterRecipe stonecutting) {
                     extractIngredientsFromStonecutting(stonecutting, ingredientIds, ingredientCounts);
                 }
                 
@@ -165,7 +165,7 @@ public class RecipeAspectCalculator {
                     RecipeEntry entry = new RecipeEntry(recipe, ingredientIds, ingredientCounts, output.getCount());
                     node.recipes.add(entry);
                     
-                    for (Identifier ingredientId : ingredientIds) {
+                    for (ResourceLocation ingredientId : ingredientIds) {
                         node.dependencies.add(ingredientId);
                         RecipeNode ingredientNode = recipeGraph.computeIfAbsent(ingredientId, RecipeNode::new);
                         ingredientNode.dependents.add(outputId);
@@ -187,47 +187,47 @@ public class RecipeAspectCalculator {
                recipe instanceof BlastingRecipe ||
                recipe instanceof SmokingRecipe ||
                recipe instanceof CampfireCookingRecipe ||
-               recipe instanceof StonecuttingRecipe;
+               recipe instanceof StonecutterRecipe;
     }
     
-    private void extractIngredientsFromShaped(ShapedRecipe recipe, List<Identifier> ids, Map<Identifier, Integer> counts) {
+    private void extractIngredientsFromShaped(ShapedRecipe recipe, List<ResourceLocation> ids, Map<ResourceLocation, Integer> counts) {
         for (Ingredient ingredient : recipe.getIngredients()) {
             extractIngredient(ingredient, ids, counts);
         }
     }
     
-    private void extractIngredientsFromShapeless(ShapelessRecipe recipe, List<Identifier> ids, Map<Identifier, Integer> counts) {
+    private void extractIngredientsFromShapeless(ShapelessRecipe recipe, List<ResourceLocation> ids, Map<ResourceLocation, Integer> counts) {
         for (Ingredient ingredient : recipe.getIngredients()) {
             extractIngredient(ingredient, ids, counts);
         }
     }
     
-    private void extractIngredientsFromCooking(Recipe<?> recipe, List<Identifier> ids, Map<Identifier, Integer> counts) {
+    private void extractIngredientsFromCooking(Recipe<?> recipe, List<ResourceLocation> ids, Map<ResourceLocation, Integer> counts) {
         if (recipe instanceof AbstractCookingRecipe cooking) {
             extractIngredient(cooking.getIngredients().get(0), ids, counts);
         }
     }
     
-    private void extractIngredientsFromStonecutting(StonecuttingRecipe recipe, List<Identifier> ids, Map<Identifier, Integer> counts) {
+    private void extractIngredientsFromStonecutting(StonecutterRecipe recipe, List<ResourceLocation> ids, Map<ResourceLocation, Integer> counts) {
         extractIngredient(recipe.getIngredients().get(0), ids, counts);
     }
     
-    private void extractIngredient(Ingredient ingredient, List<Identifier> ids, Map<Identifier, Integer> counts) {
+    private void extractIngredient(Ingredient ingredient, List<ResourceLocation> ids, Map<ResourceLocation, Integer> counts) {
         if (ingredient == null || ingredient.isEmpty()) {
             return;
         }
         
-        ItemStack[] stacks = ingredient.getMatchingStacks();
+        ItemStack[] stacks = ingredient.getItems();
         if (stacks.length == 0) return;
         
-        Identifier bestItemId = null;
+        ResourceLocation bestItemId = null;
         double lowestAspectValue = Double.MAX_VALUE;
         boolean hasAnyAspects = false;
         
         for (ItemStack stack : stacks) {
             if (stack == null || stack.isEmpty()) continue;
             
-            Identifier itemId = Registries.ITEM.getId(stack.getItem());
+            ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
             AspectData existingAspects = getItemAspects(itemId);
             
             if (existingAspects != null && !existingAspects.isEmpty()) {
@@ -249,13 +249,13 @@ public class RecipeAspectCalculator {
             ids.add(bestItemId);
             counts.merge(bestItemId, 1, Integer::sum);
         } else if (stacks.length > 0 && stacks[0] != null && !stacks[0].isEmpty()) {
-            Identifier itemId = Registries.ITEM.getId(stacks[0].getItem());
+            ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stacks[0].getItem());
             ids.add(itemId);
             counts.merge(itemId, 1, Integer::sum);
         }
     }
     
-    private AspectData getItemAspects(Identifier itemId) {
+    private AspectData getItemAspects(ResourceLocation itemId) {
         // Check cache first
         AspectData cached = calculatedAspects.get(itemId);
         if (cached != null) {
@@ -269,10 +269,10 @@ public class RecipeAspectCalculator {
         }
         
         // Also check block registry in case it's a block item
-        Item item = Registries.ITEM.get(itemId);
-        if (item instanceof net.minecraft.item.BlockItem blockItem) {
+        Item item = BuiltInRegistries.ITEM.get(itemId);
+        if (item instanceof net.minecraft.world.item.BlockItem blockItem) {
             Block block = blockItem.getBlock();
-            Identifier blockId = Registries.BLOCK.getId(block);
+            ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(block);
             AspectData blockAspects = BlockAspectRegistry.get(blockId);
             
             if (blockAspects != null && !blockAspects.isEmpty()) {
@@ -284,11 +284,11 @@ public class RecipeAspectCalculator {
     }
     
     private void detectAndBreakCycles() {
-        Set<Identifier> visited = new HashSet<>();
-        Set<Identifier> recursionStack = new HashSet<>();
-        List<List<Identifier>> cycles = new ArrayList<>();
+        Set<ResourceLocation> visited = new HashSet<>();
+        Set<ResourceLocation> recursionStack = new HashSet<>();
+        List<List<ResourceLocation>> cycles = new ArrayList<>();
         
-        for (Identifier nodeId : recipeGraph.keySet()) {
+        for (ResourceLocation nodeId : recipeGraph.keySet()) {
             if (!visited.contains(nodeId)) {
                 detectCyclesDFS(nodeId, visited, recursionStack, new ArrayList<>(), cycles);
             }
@@ -296,21 +296,21 @@ public class RecipeAspectCalculator {
         
         if (!cycles.isEmpty()) {
             AspectsLib.LOGGER.info("Detected {} cycles in recipe graph", cycles.size());
-            for (List<Identifier> cycle : cycles) {
+            for (List<ResourceLocation> cycle : cycles) {
                 breakCycle(cycle);
             }
         }
     }
     
-    private boolean detectCyclesDFS(Identifier nodeId, Set<Identifier> visited, Set<Identifier> recursionStack,
-                                   List<Identifier> path, List<List<Identifier>> cycles) {
+    private boolean detectCyclesDFS(ResourceLocation nodeId, Set<ResourceLocation> visited, Set<ResourceLocation> recursionStack,
+                                   List<ResourceLocation> path, List<List<ResourceLocation>> cycles) {
         visited.add(nodeId);
         recursionStack.add(nodeId);
         path.add(nodeId);
         
         RecipeNode node = recipeGraph.get(nodeId);
         if (node != null) {
-            for (Identifier dependent : node.dependents) {
+            for (ResourceLocation dependent : node.dependents) {
                 if (!visited.contains(dependent)) {
                     if (detectCyclesDFS(dependent, visited, recursionStack, path, cycles)) {
                         return true;
@@ -318,7 +318,7 @@ public class RecipeAspectCalculator {
                 } else if (recursionStack.contains(dependent)) {
                     int cycleStart = path.indexOf(dependent);
                     if (cycleStart != -1) {
-                        List<Identifier> cycle = new ArrayList<>(path.subList(cycleStart, path.size()));
+                        List<ResourceLocation> cycle = new ArrayList<>(path.subList(cycleStart, path.size()));
                         cycles.add(cycle);
                     }
                 }
@@ -330,11 +330,11 @@ public class RecipeAspectCalculator {
         return false;
     }
     
-    private void breakCycle(List<Identifier> cycle) {
-        Identifier weakestLink = null;
+    private void breakCycle(List<ResourceLocation> cycle) {
+        ResourceLocation weakestLink = null;
         int minBaseDistance = Integer.MAX_VALUE;
         
-        for (Identifier itemId : cycle) {
+        for (ResourceLocation itemId : cycle) {
             int distance = calculateDistanceToBase(itemId, new HashSet<>());
             if (distance < minBaseDistance) {
                 minBaseDistance = distance;
@@ -352,7 +352,7 @@ public class RecipeAspectCalculator {
         }
     }
     
-    private int calculateDistanceToBase(Identifier itemId, Set<Identifier> visited) {
+    private int calculateDistanceToBase(ResourceLocation itemId, Set<ResourceLocation> visited) {
         if (baseItems.contains(itemId)) return 0;
         if (visited.contains(itemId)) return Integer.MAX_VALUE;
         
@@ -364,7 +364,7 @@ public class RecipeAspectCalculator {
         }
         
         int minDistance = Integer.MAX_VALUE;
-        for (Identifier dep : node.dependencies) {
+        for (ResourceLocation dep : node.dependencies) {
             int distance = calculateDistanceToBase(dep, new HashSet<>(visited));
             if (distance != Integer.MAX_VALUE) {
                 minDistance = Math.min(minDistance, distance + 1);
@@ -375,20 +375,20 @@ public class RecipeAspectCalculator {
     }
     
     private void calculateDepths() {
-        Queue<Identifier> queue = new LinkedList<>(baseItems);
+        Queue<ResourceLocation> queue = new LinkedList<>(baseItems);
         
-        for (Identifier baseItem : baseItems) {
+        for (ResourceLocation baseItem : baseItems) {
             itemDepths.put(baseItem, 0);
         }
         
         while (!queue.isEmpty()) {
-            Identifier current = queue.poll();
+            ResourceLocation current = queue.poll();
             RecipeNode node = recipeGraph.get(current);
             
             if (node != null) {
                 int currentDepth = itemDepths.getOrDefault(current, 0);
                 
-                for (Identifier dependent : node.dependents) {
+                for (ResourceLocation dependent : node.dependents) {
                     int newDepth = currentDepth + 1;
                     Integer existingDepth = itemDepths.get(dependent);
                     
@@ -404,9 +404,9 @@ public class RecipeAspectCalculator {
     }
     
     private void propagateAspects() {
-        Map<Integer, List<Identifier>> itemsByDepth = new HashMap<>();
+        Map<Integer, List<ResourceLocation>> itemsByDepth = new HashMap<>();
         
-        for (Map.Entry<Identifier, Integer> entry : itemDepths.entrySet()) {
+        for (Map.Entry<ResourceLocation, Integer> entry : itemDepths.entrySet()) {
             itemsByDepth.computeIfAbsent(entry.getValue(), k -> new ArrayList<>()).add(entry.getKey());
         }
         
@@ -417,9 +417,9 @@ public class RecipeAspectCalculator {
         int totalItems = recipeGraph.size();
         
         for (Integer depth : sortedDepths) {
-            List<Identifier> itemsAtDepth = itemsByDepth.get(depth);
+            List<ResourceLocation> itemsAtDepth = itemsByDepth.get(depth);
             
-            for (Identifier itemId : itemsAtDepth) {
+            for (ResourceLocation itemId : itemsAtDepth) {
                 if (!baseItems.contains(itemId)) {
                     calculateItemAspects(itemId);
                     int count = processedCount.incrementAndGet();
@@ -430,14 +430,14 @@ public class RecipeAspectCalculator {
             }
         }
         
-        for (Identifier itemId : recipeGraph.keySet()) {
+        for (ResourceLocation itemId : recipeGraph.keySet()) {
             if (!calculatedAspects.containsKey(itemId)) {
                 calculateItemAspects(itemId);
             }
         }
     }
     
-    private synchronized AspectData calculateItemAspects(Identifier itemId) {
+    private synchronized AspectData calculateItemAspects(ResourceLocation itemId) {
         AspectData existing = calculatedAspects.get(itemId);
         if (existing != null) {
             return existing;
@@ -482,10 +482,10 @@ public class RecipeAspectCalculator {
     }
     
     private AspectData calculateRecipeAspects(RecipeEntry recipeEntry) {
-        Object2IntOpenHashMap<Identifier> combinedAspects = new Object2IntOpenHashMap<>();
+        Object2IntOpenHashMap<ResourceLocation> combinedAspects = new Object2IntOpenHashMap<>();
         
-        for (Map.Entry<Identifier, Integer> ingredient : recipeEntry.ingredientCounts.entrySet()) {
-            Identifier ingredientId = ingredient.getKey();
+        for (Map.Entry<ResourceLocation, Integer> ingredient : recipeEntry.ingredientCounts.entrySet()) {
+            ResourceLocation ingredientId = ingredient.getKey();
             int count = ingredient.getValue();
             
             AspectData ingredientAspects = calculatedAspects.get(ingredientId);
@@ -494,7 +494,7 @@ public class RecipeAspectCalculator {
             }
             
             if (ingredientAspects != null && !ingredientAspects.isEmpty()) {
-                for (Map.Entry<Identifier, Integer> aspectEntry : ingredientAspects.getMap().entrySet()) {
+                for (Map.Entry<ResourceLocation, Integer> aspectEntry : ingredientAspects.getMap().entrySet()) {
                     int totalAmount = aspectEntry.getValue() * count;
                     combinedAspects.merge(aspectEntry.getKey(), totalAmount, Integer::sum);
                 }
@@ -521,7 +521,7 @@ public class RecipeAspectCalculator {
             lossFactor = config.getCraftingLoss();
         }
         
-        for (Identifier aspectId : combinedAspects.keySet()) {
+        for (ResourceLocation aspectId : combinedAspects.keySet()) {
             int originalValue = combinedAspects.getInt(aspectId);
             double calculation = originalValue * lossFactor / recipeEntry.outputCount;
             int adjustedValue = (int) Math.ceil(calculation);
@@ -535,17 +535,17 @@ public class RecipeAspectCalculator {
     private void applyCalculatedAspects() {
         int updated = 0;
         
-        for (Map.Entry<Identifier, AspectData> entry : calculatedAspects.entrySet()) {
-            Identifier itemId = entry.getKey();
+        for (Map.Entry<ResourceLocation, AspectData> entry : calculatedAspects.entrySet()) {
+            ResourceLocation itemId = entry.getKey();
             AspectData aspects = entry.getValue();
             
             if (!baseItems.contains(itemId) && aspects != null && !aspects.isEmpty()) {
                 ItemAspectRegistry.update(itemId, aspects);
                 
-                Item item = Registries.ITEM.get(itemId);
-                if (item != null && item.getDefaultStack().getItem() instanceof net.minecraft.item.BlockItem blockItem) {
+                Item item = BuiltInRegistries.ITEM.get(itemId);
+                if (item != null && item.getDefaultInstance().getItem() instanceof net.minecraft.world.item.BlockItem blockItem) {
                     Block block = blockItem.getBlock();
-                    Identifier blockId = Registries.BLOCK.getId(block);
+                    ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(block);
                     BlockAspectRegistry.update(blockId, aspects);
                 }
                 

@@ -9,11 +9,10 @@ import dev.overgrown.aspectslib.spell.resonance.VolatileResonancePair;
 import dev.overgrown.aspectslib.spell.resonance.VolatileResonanceRegistry;
 import dev.overgrown.aspectslib.spell.unraveling.UnravelingStage;
 import dev.overgrown.aspectslib.spell.unraveling.UnravelingTracker;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
 
 /**
  * Enforces the six Universal Laws of Spellcraft as runtime checks during the casting pipeline.
@@ -63,7 +62,7 @@ public final class SpellLawValidator {
      * Fails softly (cast proceeds but costs more) if only partially available.
      */
     private static void checkLaw1_Conservation(SpellContext ctx, List<Violation> out) {
-        BlockPos origin   = BlockPos.ofFloored(ctx.getCastOrigin());
+        BlockPos origin   = BlockPos.containing(ctx.getCastOrigin());
         ChunkPos chunkPos = new ChunkPos(origin);
 
         if (AetherManager.isDeadZone(ctx.getWorld(), chunkPos)) {
@@ -93,7 +92,7 @@ public final class SpellLawValidator {
         double cost = ctx.getMetadata().getAetherCost();
         if (cost <= 0) return;
 
-        BlockPos origin = BlockPos.ofFloored(ctx.getCastOrigin());
+        BlockPos origin = BlockPos.containing(ctx.getCastOrigin());
         ChunkPos chunkPos = new ChunkPos(origin);
         double    personal = 0;
 
@@ -174,7 +173,7 @@ public final class SpellLawValidator {
      */
     private static void checkLaw5_Signature(SpellContext ctx, List<Violation> out) {
         // Store caster UUID in context for downstream forensic use
-        ctx.putData("cast_signature", ctx.getCaster().getUuid().toString());
+        ctx.putData("cast_signature", ctx.getCaster().getUUID().toString());
         // No violations to raise; signature is always present
     }
 

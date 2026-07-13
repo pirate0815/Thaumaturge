@@ -3,11 +3,6 @@ package dev.overgrown.aspectslib.mixin.aspects;
 import dev.overgrown.aspectslib.aspects.api.IAspectDataProvider;
 import dev.overgrown.aspectslib.aspects.data.AspectData;
 import dev.overgrown.aspectslib.aspects.data.ItemAspectRegistry;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -17,13 +12,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.Objects;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 @Mixin(ItemStack.class)
 public abstract class ItemStackMixin implements IAspectDataProvider {
 
     @Shadow public abstract Item getItem();
-    @Shadow public abstract NbtCompound getOrCreateNbt();
-    @Shadow public abstract NbtCompound getNbt();
+    @Shadow public abstract CompoundTag getOrCreateTag();
+    @Shadow public abstract CompoundTag getTag();
 
     @Unique
     private AspectData aspectslib$cachedAspectData = null;
@@ -47,30 +47,30 @@ public abstract class ItemStackMixin implements IAspectDataProvider {
         aspectslib$aspectDataInitialized = true;
 
         // Handle NBT persistence (Null-safe data handling)
-        NbtCompound nbt = getNbt();
+        CompoundTag nbt = getTag();
         if (data == null) {
             if (nbt != null) {
                 nbt.remove("AspectsLibData");
                 if (nbt.isEmpty()) {
-                    ((ItemStack) (Object) this).setNbt(null);
+                    ((ItemStack) (Object) this).setTag(null);
                 }
             }
         } else if (!data.isEmpty()) {
-            getOrCreateNbt().put("AspectsLibData", data.toNbt());
+            getOrCreateTag().put("AspectsLibData", data.toNbt());
         }
     }
 
     /** Initialize aspect data from NBT or registry defaults */
     @Unique
     private void aspectslib$initializeAspectData() {
-        NbtCompound nbt = getNbt();
+        CompoundTag nbt = getTag();
         if (nbt != null && nbt.contains("AspectsLibData")) {
             aspectslib$cachedAspectData = AspectData.fromNbt(nbt.getCompound("AspectsLibData"));
             return;
         }
 
         // Get aspects from registry (including tag-based aspects)
-        Identifier itemId = Registries.ITEM.getId(getItem());
+        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(getItem());
         AspectData registryAspects = ItemAspectRegistry.get(itemId);
         
         if (registryAspects != null && !registryAspects.isEmpty()) {
@@ -81,8 +81,8 @@ public abstract class ItemStackMixin implements IAspectDataProvider {
     }
 
     /** Reset cache when NBT changes */
-    @Inject(method = "setNbt", at = @At("RETURN"))
-    private void onSetNbt(NbtCompound nbt, CallbackInfo ci) {
+    @Inject(method = "setTag", at = @At("RETURN"))
+    private void onSetNbt(CompoundTag nbt, CallbackInfo ci) {
         aspectslib$aspectDataInitialized = false;
         aspectslib$cachedAspectData = null;
     }

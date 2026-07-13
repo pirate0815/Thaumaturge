@@ -3,23 +3,22 @@ package dev.overgrown.thaumaturge.block.focal_manipulator.screen;
 import dev.overgrown.thaumaturge.spell.focal.ParameterDef;
 import dev.overgrown.thaumaturge.spell.focal.SpellComponentDefinition;
 import dev.overgrown.thaumaturge.spell.focal.SpellNode;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.Drawable;
-import net.minecraft.client.gui.Element;
-import net.minecraft.client.gui.Selectable;
-import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
-
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Renderable;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.narration.NarratableEntry;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
 
 /**
  * Panel widget displayed in the bottom-right of the Focal Manipulator screen.
  * Shows tunable parameters for the currently selected spell node, with +/- buttons
  * to adjust each value. Changes are applied directly to the {@link SpellNode}.
  */
-public class ParameterPanelWidget implements Drawable, Element, Selectable {
+public class ParameterPanelWidget implements Renderable, GuiEventListener, NarratableEntry {
 
     private static final int ROW_HEIGHT = 14;
     private static final int BUTTON_SIZE = 10;
@@ -53,10 +52,10 @@ public class ParameterPanelWidget implements Drawable, Element, Selectable {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
         if (rows.isEmpty()) return;
 
-        TextRenderer tr = MinecraftClient.getInstance().textRenderer;
+        Font tr = Minecraft.getInstance().font;
 
         // Panel background
         context.fill(x, y, x + width, y + Math.min(height, rows.size() * ROW_HEIGHT + 14), 0x80000000);
@@ -64,7 +63,7 @@ public class ParameterPanelWidget implements Drawable, Element, Selectable {
         // Title
         SpellComponentDefinition def = selectedNode != null ? selectedNode.getDefinition() : null;
         String title = def != null ? def.name() + " Settings" : "Settings";
-        context.drawText(tr, title, x + 3, y + 2, 0xFFFFFF, false);
+        context.drawString(tr, title, x + 3, y + 2, 0xFFFFFF, false);
 
         int contentY = y + 14;
 
@@ -75,12 +74,12 @@ public class ParameterPanelWidget implements Drawable, Element, Selectable {
             float value = selectedNode.getParameter(row.def.key());
 
             // Parameter name
-            context.drawText(tr, row.def.displayName() + ":", x + 3, rowTop + 2, 0xCCCCCC, false);
+            context.drawString(tr, row.def.displayName() + ":", x + 3, rowTop + 2, 0xCCCCCC, false);
 
             // Value
             String valueStr = String.format("%.1f", value);
             int valueX = x + width - 50;
-            context.drawText(tr, valueStr, valueX, rowTop + 2, 0x55FF55, false);
+            context.drawString(tr, valueStr, valueX, rowTop + 2, 0x55FF55, false);
 
             // [-] button
             int minusBtnX = x + width - 24;
@@ -88,7 +87,7 @@ public class ParameterPanelWidget implements Drawable, Element, Selectable {
                     && mouseY >= rowTop && mouseY < rowTop + BUTTON_SIZE;
             context.fill(minusBtnX, rowTop, minusBtnX + BUTTON_SIZE, rowTop + BUTTON_SIZE,
                     minusHovered ? 0xFFFF6666 : 0xFF993333);
-            context.drawText(tr, "-", minusBtnX + 2, rowTop + 1, 0xFFFFFF, false);
+            context.drawString(tr, "-", minusBtnX + 2, rowTop + 1, 0xFFFFFF, false);
 
             // [+] button
             int plusBtnX = x + width - 12;
@@ -96,7 +95,7 @@ public class ParameterPanelWidget implements Drawable, Element, Selectable {
                     && mouseY >= rowTop && mouseY < rowTop + BUTTON_SIZE;
             context.fill(plusBtnX, rowTop, plusBtnX + BUTTON_SIZE, rowTop + BUTTON_SIZE,
                     plusHovered ? 0xFF66FF66 : 0xFF339933);
-            context.drawText(tr, "+", plusBtnX + 2, rowTop + 1, 0xFFFFFF, false);
+            context.drawString(tr, "+", plusBtnX + 2, rowTop + 1, 0xFFFFFF, false);
         }
     }
 
@@ -140,12 +139,12 @@ public class ParameterPanelWidget implements Drawable, Element, Selectable {
     }
 
     @Override
-    public SelectionType getType() {
-        return SelectionType.NONE;
+    public NarrationPriority narrationPriority() {
+        return NarrationPriority.NONE;
     }
 
     @Override
-    public void appendNarrations(NarrationMessageBuilder builder) {}
+    public void updateNarration(NarrationElementOutput builder) {}
 
     private record ParamRow(ParameterDef def, int yOffset) {}
 }

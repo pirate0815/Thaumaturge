@@ -4,16 +4,15 @@ import dev.overgrown.aspectslib.AspectsLib;
 import dev.overgrown.aspectslib.spell.cost.SpellDuration;
 import dev.overgrown.aspectslib.spell.cost.SpellRange;
 import dev.overgrown.thaumaturge.spell.component.GauntletSpellEffect;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.FarmlandBlock;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-
 import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Aqua (Water) — Extinguishes fire on targets and hydrates the environment.
@@ -25,15 +24,15 @@ import java.util.Map;
  */
 public class AquaEffect implements GauntletSpellEffect {
 
-    private static final Identifier ID = AspectsLib.identifier("aqua");
+    private static final ResourceLocation ID = AspectsLib.identifier("aqua");
 
     @Override
-    public Identifier getAspectId() {
+    public ResourceLocation getAspectId() {
         return ID;
     }
 
     @Override
-    public Map<Identifier, Integer> getAspectIntensities() {
+    public Map<ResourceLocation, Integer> getAspectIntensities() {
         return Map.of(ID, 4);
     }
 
@@ -57,7 +56,7 @@ public class AquaEffect implements GauntletSpellEffect {
         for (Entity target : ctx.entityTargets()) {
             if (target instanceof LivingEntity living) {
                 if (living.isOnFire()) {
-                    living.extinguish();
+                    living.clearFire();
                     acted = true;
                 }
                 // Aqua provides a gentle heal (weaker than Victus)
@@ -70,8 +69,8 @@ public class AquaEffect implements GauntletSpellEffect {
 
         // Block effects for self-cast: hydrate farmland and extinguish fires
         if (ctx.focusTier().equals("lesser")) {
-            ServerPlayerEntity caster = ctx.caster();
-            BlockPos center = caster.getBlockPos();
+            ServerPlayer caster = ctx.caster();
+            BlockPos center = caster.blockPosition();
             acted |= hydrateArea(ctx, center, radius);
         }
 
@@ -83,21 +82,21 @@ public class AquaEffect implements GauntletSpellEffect {
         for (int dx = -radius; dx <= radius; dx++) {
             for (int dy = -1; dy <= 1; dy++) {
                 for (int dz = -radius; dz <= radius; dz++) {
-                    BlockPos pos = center.add(dx, dy, dz);
+                    BlockPos pos = center.offset(dx, dy, dz);
                     BlockState state = ctx.world().getBlockState(pos);
 
                     // Extinguish fire blocks
-                    if (state.isOf(Blocks.FIRE) || state.isOf(Blocks.SOUL_FIRE)) {
+                    if (state.is(Blocks.FIRE) || state.is(Blocks.SOUL_FIRE)) {
                         ctx.world().removeBlock(pos, false);
                         acted = true;
                     }
 
                     // Hydrate farmland
-                    if (state.isOf(Blocks.FARMLAND)) {
-                        int moisture = state.get(FarmlandBlock.MOISTURE);
-                        if (moisture < FarmlandBlock.MAX_MOISTURE) {
-                            ctx.world().setBlockState(pos,
-                                    state.with(FarmlandBlock.MOISTURE, FarmlandBlock.MAX_MOISTURE));
+                    if (state.is(Blocks.FARMLAND)) {
+                        int moisture = state.getValue(FarmBlock.MOISTURE);
+                        if (moisture < FarmBlock.MAX_MOISTURE) {
+                            ctx.world().setBlockAndUpdate(pos,
+                                    state.setValue(FarmBlock.MOISTURE, FarmBlock.MAX_MOISTURE));
                             acted = true;
                         }
                     }

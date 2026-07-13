@@ -1,14 +1,13 @@
 package dev.overgrown.aspectslib.spell.unraveling;
 
 import dev.overgrown.aspectslib.AspectsLib;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.BiConsumer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
 
 /**
  * Applies game-world consequences when an entity's Unraveling stage advances.
@@ -72,46 +71,46 @@ public final class UnravelingConsequences {
         final int SHORT = 100; // 5 seconds
         switch (stage) {
             case ASPECT_BLEED -> {
-                entity.addStatusEffect(new StatusEffectInstance(
-                        StatusEffects.MINING_FATIGUE, SHORT, 0, true, false, true));
+                entity.addEffect(new MobEffectInstance(
+                        MobEffects.DIG_SLOWDOWN, SHORT, 0, true, false, true));
             }
             case RESONANCE_FRACTURE -> {
-                entity.addStatusEffect(new StatusEffectInstance(
-                        StatusEffects.NAUSEA, SHORT, 0, true, false, true));
-                entity.addStatusEffect(new StatusEffectInstance(
-                        StatusEffects.WEAKNESS, SHORT, 0, true, false, true));
+                entity.addEffect(new MobEffectInstance(
+                        MobEffects.CONFUSION, SHORT, 0, true, false, true));
+                entity.addEffect(new MobEffectInstance(
+                        MobEffects.WEAKNESS, SHORT, 0, true, false, true));
             }
             case ASPECT_SCREAM -> {
-                entity.addStatusEffect(new StatusEffectInstance(
-                        StatusEffects.BLINDNESS, SHORT, 0, true, false, true));
-                entity.addStatusEffect(new StatusEffectInstance(
-                        StatusEffects.WEAKNESS, SHORT, 1, true, false, true));
-                entity.addStatusEffect(new StatusEffectInstance(
-                        StatusEffects.NAUSEA, SHORT, 0, true, false, true));
+                entity.addEffect(new MobEffectInstance(
+                        MobEffects.BLINDNESS, SHORT, 0, true, false, true));
+                entity.addEffect(new MobEffectInstance(
+                        MobEffects.WEAKNESS, SHORT, 1, true, false, true));
+                entity.addEffect(new MobEffectInstance(
+                        MobEffects.CONFUSION, SHORT, 0, true, false, true));
             }
             case UNRAVELING -> {
-                entity.addStatusEffect(new StatusEffectInstance(
-                        StatusEffects.WITHER, SHORT, 0, true, true, true));
-                entity.addStatusEffect(new StatusEffectInstance(
-                        StatusEffects.SLOWNESS, SHORT, 2, true, false, true));
-                entity.addStatusEffect(new StatusEffectInstance(
-                        StatusEffects.WEAKNESS, SHORT, 2, true, false, true));
+                entity.addEffect(new MobEffectInstance(
+                        MobEffects.WITHER, SHORT, 0, true, true, true));
+                entity.addEffect(new MobEffectInstance(
+                        MobEffects.MOVEMENT_SLOWDOWN, SHORT, 2, true, false, true));
+                entity.addEffect(new MobEffectInstance(
+                        MobEffects.WEAKNESS, SHORT, 2, true, false, true));
             }
             case OPENING -> {
-                entity.addStatusEffect(new StatusEffectInstance(
-                        StatusEffects.WITHER, SHORT, 1, true, true, true));
-                entity.addStatusEffect(new StatusEffectInstance(
-                        StatusEffects.SLOWNESS, SHORT, 4, true, false, true));
-                entity.addStatusEffect(new StatusEffectInstance(
-                        StatusEffects.WEAKNESS, SHORT, 4, true, false, true));
+                entity.addEffect(new MobEffectInstance(
+                        MobEffects.WITHER, SHORT, 1, true, true, true));
+                entity.addEffect(new MobEffectInstance(
+                        MobEffects.MOVEMENT_SLOWDOWN, SHORT, 4, true, false, true));
+                entity.addEffect(new MobEffectInstance(
+                        MobEffects.WEAKNESS, SHORT, 4, true, false, true));
                 // Structural consequence: mark dead zone at location
-                if (!entity.getWorld().isClient()) {
-                    var serverWorld = (net.minecraft.server.world.ServerWorld) entity.getWorld();
-                    var chunkPos = entity.getChunkPos();
+                if (!entity.level().isClientSide()) {
+                    var serverWorld = (net.minecraft.server.level.ServerLevel) entity.level();
+                    var chunkPos = entity.chunkPosition();
                     dev.overgrown.aspectslib.aether.AetherManager
                             .markAsDeadZone(serverWorld, chunkPos,
                                     new dev.overgrown.aspectslib.aether.DeadZoneData(
-                                            false, serverWorld.getTime()));
+                                            false, serverWorld.getGameTime()));
                     AspectsLib.LOGGER.warn(
                             "OPENING-stage Unraveling at {} caused a Dead Zone at chunk {}",
                             entity.getName().getString(), chunkPos);

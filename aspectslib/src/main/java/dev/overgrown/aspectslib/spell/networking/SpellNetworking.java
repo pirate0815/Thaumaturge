@@ -9,7 +9,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
  * <p>This class opens the {@link SpellCastC2SPacket#ID} channel on the server
  * side. The actual game logic that runs when a packet arrives must be provided
  * by the consuming mod (e.g., Thaumaturge) by calling
- * {@link ServerPlayNetworking#registerGlobalReceiver(net.minecraft.util.Identifier,
+ * {@link ServerPlayNetworking#registerGlobalReceiver(net.minecraft.resources.ResourceLocation,
  * ServerPlayNetworking.PlayChannelHandler)} with {@link SpellCastC2SPacket#ID}.
  */
 public final class SpellNetworking {

@@ -8,7 +8,7 @@ import dev.overgrown.aspectslib.spell.networking.SpellCastC2SPacket.CastMode;
  * corresponding aspect is cast.
  *
  * <p>Implementations are registered in {@link AspectEffectRegistry} and keyed
- * by the Aspect's {@link net.minecraft.util.Identifier}. Registration is
+ * by the Aspect's {@link net.minecraft.resources.ResourceLocation}. Registration is
  * performed by consuming mods (e.g., Thaumaturge) during their own init.
  */
 public interface AspectEffect {

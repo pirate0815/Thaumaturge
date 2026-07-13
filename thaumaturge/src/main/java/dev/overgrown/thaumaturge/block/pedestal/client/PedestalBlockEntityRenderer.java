@@ -1,40 +1,40 @@
 package dev.overgrown.thaumaturge.block.pedestal.client;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import dev.overgrown.thaumaturge.block.pedestal.PedestalBlockEntity;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.block.entity.BlockEntityRenderer;
-import net.minecraft.client.render.block.entity.BlockEntityRendererFactory;
-import net.minecraft.client.render.item.ItemRenderer;
-import net.minecraft.client.render.model.BakedModel;
-import net.minecraft.client.render.model.json.ModelTransformationMode;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.Util;
-import net.minecraft.util.math.RotationAxis;
+import net.minecraft.Util;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.entity.ItemRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 
 public class PedestalBlockEntityRenderer implements BlockEntityRenderer<PedestalBlockEntity> {
 
     private final ItemRenderer itemRenderer;
-    public PedestalBlockEntityRenderer(BlockEntityRendererFactory.Context ctx) {
+    public PedestalBlockEntityRenderer(BlockEntityRendererProvider.Context ctx) {
         itemRenderer = ctx.getItemRenderer();
     }
     @Override
-    public void render(PedestalBlockEntity entity, float tickDelta, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay) {
+    public void render(PedestalBlockEntity entity, float tickDelta, PoseStack matrices, MultiBufferSource vertexConsumers, int light, int overlay) {
             ItemStack stack = entity.getItem();
             if (!stack.isEmpty()) {
-                matrices.push();
+                matrices.pushPose();
                 //entity.random.setSeed(j);
-                BakedModel bakedModel = this.itemRenderer.getModel(stack, entity.getWorld(), null,0);
-                float m = bakedModel.getTransformation().getTransformation(ModelTransformationMode.GROUND).scale.y();
+                BakedModel bakedModel = this.itemRenderer.getModel(stack, entity.getLevel(), null,0);
+                float m = bakedModel.getTransforms().getTransform(ItemDisplayContext.GROUND).scale.y();
                 matrices.translate(0.5F, 1 + 0.25F * m, 0.5F);
-                float n = Util.getMeasuringTimeMs()/1000f;
-                matrices.multiply(RotationAxis.POSITIVE_Y.rotation(n));
-                matrices.push();
+                float n = Util.getMillis()/1000f;
+                matrices.mulPose(Axis.YP.rotation(n));
+                matrices.pushPose();
                 this.itemRenderer
-                        .renderItem(stack, ModelTransformationMode.GROUND, false, matrices, vertexConsumers, light, OverlayTexture.DEFAULT_UV, bakedModel);
-                matrices.pop();
-                matrices.pop();
+                        .render(stack, ItemDisplayContext.GROUND, false, matrices, vertexConsumers, light, OverlayTexture.NO_OVERLAY, bakedModel);
+                matrices.popPose();
+                matrices.popPose();
             }
     }
 }

@@ -4,26 +4,25 @@ import dev.overgrown.aspectslib.AspectsLib;
 import dev.overgrown.aspectslib.spell.cost.SpellDuration;
 import dev.overgrown.aspectslib.spell.cost.SpellRange;
 import dev.overgrown.thaumaturge.spell.component.GauntletSpellEffect;
-import net.minecraft.block.BlockState;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-
 import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Perditio (Break) — Breaks the hit blocks.
  */
 public class PerditioEffect implements GauntletSpellEffect {
 
-    private static final Identifier ID = AspectsLib.identifier("perditio");
+    private static final ResourceLocation ID = AspectsLib.identifier("perditio");
 
     @Override
-    public Identifier getAspectId() {
+    public ResourceLocation getAspectId() {
         return ID;
     }
 
     @Override
-    public Map<Identifier, Integer> getAspectIntensities() {
+    public Map<ResourceLocation, Integer> getAspectIntensities() {
         return Map.of(ID, 4);
     }
 
@@ -46,9 +45,9 @@ public class PerditioEffect implements GauntletSpellEffect {
             for (BlockPos pos : ctx.blockTargets()) {
                 BlockState state = ctx.world().getBlockState(pos);
                 if (!state.isAir()) {
-                    float hardness = state.getHardness(ctx.world(), pos);
+                    float hardness = state.getDestroySpeed(ctx.world(), pos);
                     if (hardness >= 0 && hardness <= 50.0f) {
-                        ctx.world().breakBlock(pos, true, ctx.caster());
+                        ctx.world().destroyBlock(pos, true, ctx.caster());
                         acted = true;
                         break;
                     }

@@ -1,53 +1,53 @@
 package dev.overgrown.thaumaturge.block.jar;
 
 import dev.overgrown.thaumaturge.util.Corruption;
-import net.minecraft.block.BlockRenderType;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.BlockWithEntity;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.util.shape.VoxelShapes;
-import net.minecraft.world.BlockView;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
-public class JarBlock extends BlockWithEntity {
+public class JarBlock extends BaseEntityBlock {
 
-    public static final VoxelShape SHAPE = VoxelShapes.union(
-    createCuboidShape(1, 0, 1, 15, 14,15),
-    createCuboidShape(3, 14, 3, 13, 16, 13));
+    public static final VoxelShape SHAPE = Shapes.or(
+    box(1, 0, 1, 15, 14,15),
+    box(3, 14, 3, 13, 16, 13));
 
 
-    public JarBlock(Settings settings) {
+    public JarBlock(Properties settings) {
         super(settings);
     }
 
     @Override
-    public @Nullable BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
+    public @Nullable BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new JarBlockEntity(pos, state);
     }
 
     @Override
-    public BlockRenderType getRenderType(BlockState state) {
-        return BlockRenderType.MODEL;
+    public RenderShape getRenderShape(BlockState state) {
+        return RenderShape.MODEL;
     }
 
     @Override
-    public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
+    public VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
         return SHAPE;
     }
 
     @Override
-    public int getComparatorOutput(BlockState state, World world, BlockPos pos) {
+    public int getAnalogOutputSignal(BlockState state, Level world, BlockPos pos) {
         if (world != null) {
             BlockEntity entity = world.getBlockEntity(pos);
             return entity instanceof JarBlockEntity jarBlockEntity ? jarBlockEntity.comparatorLevel() : 0;
@@ -56,53 +56,53 @@ public class JarBlock extends BlockWithEntity {
     }
 
     @Override
-    public boolean hasComparatorOutput(BlockState state) {
+    public boolean hasAnalogOutputSignal(BlockState state) {
         return true;
     }
 
 
     // If the block is destroyed add aspects as corruption to the world
     @Override
-    public void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
-        if (!state.isOf(newState.getBlock())) {
-            if (world instanceof ServerWorld serverWorld) {
+    public void onRemove(BlockState state, Level world, BlockPos pos, BlockState newState, boolean moved) {
+        if (!state.is(newState.getBlock())) {
+            if (world instanceof ServerLevel serverWorld) {
                 BlockEntity entity = world.getBlockEntity(pos);
                 if (entity instanceof JarBlockEntity jarBlockEntity) {
-                    Corruption.addCorruption(serverWorld, pos, jarBlockEntity.getLevel());
+                    Corruption.addCorruption(serverWorld, pos, jarBlockEntity.getAspectLevel());
                 }
             }
-            super.onStateReplaced(state,world,pos,newState,moved);
+            super.onRemove(state,world,pos,newState,moved);
         }
     }
 
     @Override
-    public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
+    public InteractionResult use(BlockState state, Level world, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         if (world.getBlockEntity(pos) instanceof JarBlockEntity jarBlockEntity) {
-            ItemStack stack = player.getStackInHand(hand);
+            ItemStack stack = player.getItemInHand(hand);
             if (stack.getItem() == Items.SLIME_BALL) {
                 if (jarBlockEntity.seal()) {
-                    if (!world.isClient) {
+                    if (!world.isClientSide) {
                         if (!player.isCreative()) {
-                            stack.decrement(1);
+                            stack.shrink(1);
                             if (stack.getCount() == 0) {
-                                player.setStackInHand(hand, ItemStack.EMPTY);
+                                player.setItemInHand(hand, ItemStack.EMPTY);
                             }
                         }
                     }
-                    return ActionResult.CONSUME;
+                    return InteractionResult.CONSUME;
                 }
             }
             else if (stack.isEmpty()) {
                 if (jarBlockEntity.unseal()) {
-                    if (!world.isClient) {
+                    if (!world.isClientSide) {
                         if (!player.isCreative()) {
-                            player.setStackInHand(hand, new ItemStack(Items.SLIME_BALL));
+                            player.setItemInHand(hand, new ItemStack(Items.SLIME_BALL));
                         }
                     }
-                    return ActionResult.SUCCESS;
+                    return InteractionResult.SUCCESS;
                 }
             }
         }
-        return ActionResult.PASS;
+        return InteractionResult.PASS;
     }
 }

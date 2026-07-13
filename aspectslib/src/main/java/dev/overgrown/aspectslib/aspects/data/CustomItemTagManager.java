@@ -9,13 +9,12 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener;
-import net.minecraft.resource.JsonDataLoader;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.JsonHelper;
-import net.minecraft.util.dynamic.Codecs;
-import net.minecraft.util.profiler.Profiler;
-
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
+import net.minecraft.util.ExtraCodecs;
+import net.minecraft.util.GsonHelper;
+import net.minecraft.util.profiling.ProfilerFiller;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -31,7 +30,7 @@ import java.util.Map;
  * </p>
  * Dependencies: Runs after AspectManager
  */
-public class CustomItemTagManager extends JsonDataLoader implements IdentifiableResourceReloadListener {
+public class CustomItemTagManager extends SimpleJsonResourceReloadListener implements IdentifiableResourceReloadListener {
 
     private static final Gson GSON = new Gson();
 
@@ -47,7 +46,7 @@ public class CustomItemTagManager extends JsonDataLoader implements Identifiable
      *  json object, adding the correct data to the ItemAspectRegistry.
      */
     @Override
-    protected void apply(Map<Identifier, JsonElement> prepared, ResourceManager manager, Profiler profiler) {
+    protected void apply(Map<ResourceLocation, JsonElement> prepared, ResourceManager manager, ProfilerFiller profiler) {
         ItemAspectRegistry.reset();
 
         if (ModRegistries.ASPECTS.isEmpty()) {
@@ -61,28 +60,28 @@ public class CustomItemTagManager extends JsonDataLoader implements Identifiable
             if (identifier.equals(AspectsLib.identifier("aspects"))) {
                 AspectsLib.LOGGER.info("Found aspects tag file, processing...");
                 if (jsonElement instanceof JsonObject jsonObject) {
-                    if (JsonHelper.hasBoolean(jsonObject, "replace") && JsonHelper.getBoolean(jsonObject, "replace")) {
+                    if (GsonHelper.isBooleanValue(jsonObject, "replace") && GsonHelper.getAsBoolean(jsonObject, "replace")) {
                         ItemAspectRegistry.reset();
                     }
-                    if (JsonHelper.hasArray(jsonObject, "values")) {
-                        JsonArray values = JsonHelper.getArray(jsonObject, "values");
+                    if (GsonHelper.isArrayNode(jsonObject, "values")) {
+                        JsonArray values = GsonHelper.getAsJsonArray(jsonObject, "values");
                         AspectsLib.LOGGER.info("Processing {} aspect entries", values.size());
                         for (JsonElement value : values) {
                             if (value instanceof JsonObject jsonItemObject) {
-                                DataResult<Codecs.TagEntryId> id = Codecs.TAG_ENTRY_ID.parse(JsonOps.INSTANCE, jsonItemObject.get("id"));
+                                DataResult<ExtraCodecs.TagOrElementLocation> id = ExtraCodecs.TAG_OR_ELEMENT_ID.parse(JsonOps.INSTANCE, jsonItemObject.get("id"));
                                 if(id.result().isPresent()) {
-                                    Codecs.TagEntryId tagEntry = id.result().get();
-                                    Identifier itemId = tagEntry.id();
+                                    ExtraCodecs.TagOrElementLocation tagEntry = id.result().get();
+                                    ResourceLocation itemId = tagEntry.id();
                                     AspectsLib.LOGGER.debug("Processing entry: {} (tag: {})", itemId, tagEntry.tag());
 
                                     
                                     if (jsonItemObject.has("aspects")) {
-                                        Object2IntOpenHashMap<Identifier> aspectAmount = new Object2IntOpenHashMap<>();
+                                        Object2IntOpenHashMap<ResourceLocation> aspectAmount = new Object2IntOpenHashMap<>();
                                         JsonObject jsonAspectObject = jsonItemObject.getAsJsonObject("aspects");
                                         for (String aspectID : jsonAspectObject.asMap().keySet()) {
-                                            Identifier aspectIdentifier = new Identifier(aspectID);
+                                            ResourceLocation aspectIdentifier = new ResourceLocation(aspectID);
                                             if (ModRegistries.ASPECTS.containsKey(aspectIdentifier)) {
-                                                int amount = JsonHelper.getInt(jsonAspectObject, aspectID);
+                                                int amount = GsonHelper.getAsInt(jsonAspectObject, aspectID);
                                                 aspectAmount.put(aspectIdentifier, amount);
                                                 AspectsLib.LOGGER.debug("Added aspect {} with amount {} to items {}", aspectID, amount, itemId);
                                             } else {
@@ -110,7 +109,7 @@ public class CustomItemTagManager extends JsonDataLoader implements Identifiable
     }
 
     @Override
-    public Identifier getFabricId() {
+    public ResourceLocation getFabricId() {
         return AspectsLib.identifier("item_aspects");
     }
 
@@ -118,7 +117,7 @@ public class CustomItemTagManager extends JsonDataLoader implements Identifiable
      *  This method states that this should be run AFTER AspectManager.
      */
     @Override
-    public Collection<Identifier> getFabricDependencies() {
+    public Collection<ResourceLocation> getFabricDependencies() {
         return List.of(AspectsLib.identifier("aspects"));
     }
 }

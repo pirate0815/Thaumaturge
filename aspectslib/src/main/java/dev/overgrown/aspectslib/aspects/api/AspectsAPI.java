@@ -3,19 +3,19 @@ package dev.overgrown.aspectslib.aspects.api;
 import dev.overgrown.aspectslib.aspects.data.*;
 import dev.overgrown.aspectslib.entity.aura_node.client.AuraNodeVisibilityConfig;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
-import net.minecraft.block.Block;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.util.Identifier;
-import net.minecraft.world.biome.Biome;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
 import java.util.function.BiPredicate;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Block;
 
 /**
  * Public API for AspectsLib functionality.
@@ -73,7 +73,7 @@ public class AspectsAPI {
      * @param amount The amount to add
      * @return true if successful, false if aspect not found
      */
-    public static boolean addAspect(ItemStack stack, Identifier aspectId, int amount) {
+    public static boolean addAspect(ItemStack stack, ResourceLocation aspectId, int amount) {
         Aspect aspect = ModRegistries.ASPECTS.get(aspectId);
         if (aspect == null) {
             return false;
@@ -107,12 +107,12 @@ public class AspectsAPI {
      * @param aspectId The identifier of the aspect
      * @param amount The default amount
      */
-    public static void registerItemAspect(Item item, Identifier aspectId, int amount) {
-        Identifier itemId = Registries.ITEM.getId(item);
+    public static void registerItemAspect(Item item, ResourceLocation aspectId, int amount) {
+        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(item);
         Aspect aspect = ModRegistries.ASPECTS.get(aspectId);
         
         if (aspect != null) {
-            Object2IntOpenHashMap<Identifier> aspects = new Object2IntOpenHashMap<>();
+            Object2IntOpenHashMap<ResourceLocation> aspects = new Object2IntOpenHashMap<>();
             aspects.put(aspectId, amount);
             ItemAspectRegistry.register(itemId, new AspectData(aspects));
         }
@@ -125,7 +125,7 @@ public class AspectsAPI {
      * @param amount The default amount
      */
     public static void registerItemAspectByName(Item item, String aspectName, int amount) {
-        Identifier itemId = Registries.ITEM.getId(item);
+        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(item);
         AspectData.Builder builder = new AspectData.Builder(AspectData.DEFAULT);
         builder.addByName(aspectName, amount);
         ItemAspectRegistry.register(itemId, builder.build());
@@ -137,12 +137,12 @@ public class AspectsAPI {
      * @param aspectId The identifier of the aspect
      * @param amount The default amount
      */
-    public static void registerBlockAspect(Block block, Identifier aspectId, int amount) {
-        Identifier blockId = Registries.BLOCK.getId(block);
+    public static void registerBlockAspect(Block block, ResourceLocation aspectId, int amount) {
+        ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(block);
         Aspect aspect = ModRegistries.ASPECTS.get(aspectId);
         
         if (aspect != null) {
-            Object2IntOpenHashMap<Identifier> aspects = new Object2IntOpenHashMap<>();
+            Object2IntOpenHashMap<ResourceLocation> aspects = new Object2IntOpenHashMap<>();
             aspects.put(aspectId, amount);
             BlockAspectRegistry.register(blockId, new AspectData(aspects));
         }
@@ -154,12 +154,12 @@ public class AspectsAPI {
      * @param aspectId The identifier of the aspect
      * @param amount The default amount
      */
-    public static void registerEntityAspect(EntityType<?> entityType, Identifier aspectId, int amount) {
-        Identifier entityId = Registries.ENTITY_TYPE.getId(entityType);
+    public static void registerEntityAspect(EntityType<?> entityType, ResourceLocation aspectId, int amount) {
+        ResourceLocation entityId = BuiltInRegistries.ENTITY_TYPE.getKey(entityType);
         Aspect aspect = ModRegistries.ASPECTS.get(aspectId);
         
         if (aspect != null) {
-            Object2IntOpenHashMap<Identifier> aspects = new Object2IntOpenHashMap<>();
+            Object2IntOpenHashMap<ResourceLocation> aspects = new Object2IntOpenHashMap<>();
             aspects.put(aspectId, amount);
             EntityAspectRegistry.register(entityId, new AspectData(aspects));
         }
@@ -171,11 +171,11 @@ public class AspectsAPI {
      * @param aspectId The identifier of the aspect
      * @param amount The default amount
      */
-    public static void registerBiomeAspect(RegistryKey<Biome> biomeKey, Identifier aspectId, int amount) {
+    public static void registerBiomeAspect(ResourceKey<Biome> biomeKey, ResourceLocation aspectId, int amount) {
         Aspect aspect = ModRegistries.ASPECTS.get(aspectId);
         
         if (aspect != null) {
-            Object2IntOpenHashMap<Identifier> aspects = new Object2IntOpenHashMap<>();
+            Object2IntOpenHashMap<ResourceLocation> aspects = new Object2IntOpenHashMap<>();
             aspects.put(aspectId, amount);
             BiomeAspectRegistry.register(biomeKey, new AspectData(aspects));
         }
@@ -186,7 +186,7 @@ public class AspectsAPI {
      * @param itemId The identifier of the item
      * @return The aspect data, or AspectData.DEFAULT if none
      */
-    public static AspectData getItemAspectData(Identifier itemId) {
+    public static AspectData getItemAspectData(ResourceLocation itemId) {
         return ItemAspectRegistry.get(itemId);
     }
 
@@ -196,7 +196,7 @@ public class AspectsAPI {
      * @return The aspect data, or AspectData.DEFAULT if none
      */
     public static AspectData getItemAspectData(Item item) {
-        Identifier itemId = Registries.ITEM.getId(item);
+        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(item);
         return ItemAspectRegistry.get(itemId);
     }
 
@@ -205,7 +205,7 @@ public class AspectsAPI {
      * @param blockId The identifier of the block
      * @return The aspect data, or AspectData.DEFAULT if none
      */
-    public static AspectData getBlockAspectData(Identifier blockId) {
+    public static AspectData getBlockAspectData(ResourceLocation blockId) {
         return BlockAspectRegistry.get(blockId);
     }
 
@@ -214,7 +214,7 @@ public class AspectsAPI {
      * @param entityId The identifier of the entity type
      * @return The aspect data, or AspectData.DEFAULT if none
      */
-    public static AspectData getEntityAspectData(Identifier entityId) {
+    public static AspectData getEntityAspectData(ResourceLocation entityId) {
         return EntityAspectRegistry.get(entityId);
     }
 
@@ -223,8 +223,8 @@ public class AspectsAPI {
      * @param biomeKey The registry key of the biome
      * @return The aspect data, or AspectData.DEFAULT if none
      */
-    public static AspectData getBiomeAspectData(RegistryKey<Biome> biomeKey) {
-        return BiomeAspectModifier.getCombinedBiomeAspects(biomeKey.getValue());
+    public static AspectData getBiomeAspectData(ResourceKey<Biome> biomeKey) {
+        return BiomeAspectModifier.getCombinedBiomeAspects(biomeKey.location());
     }
 
     /**
@@ -232,7 +232,7 @@ public class AspectsAPI {
      * @param biomeId The identifier of the biome
      * @return The aspect data, or AspectData.DEFAULT if none
      */
-    public static AspectData getBiomeAspectData(Identifier biomeId) {
+    public static AspectData getBiomeAspectData(ResourceLocation biomeId) {
         return BiomeAspectModifier.getCombinedBiomeAspects(biomeId);
     }
 
@@ -241,7 +241,7 @@ public class AspectsAPI {
      * @param aspectId The identifier of the aspect
      * @return The aspect, or empty if not found
      */
-    public static Optional<Aspect> getAspect(Identifier aspectId) {
+    public static Optional<Aspect> getAspect(ResourceLocation aspectId) {
         return Optional.ofNullable(ModRegistries.ASPECTS.get(aspectId));
     }
 
@@ -251,7 +251,7 @@ public class AspectsAPI {
      * @return The aspect, or empty if not found
      */
     public static Optional<Aspect> getAspectByName(String aspectName) {
-        Identifier aspectId = AspectManager.NAME_TO_ID.get(aspectName);
+        ResourceLocation aspectId = AspectManager.NAME_TO_ID.get(aspectName);
         return aspectId != null ? getAspect(aspectId) : Optional.empty();
     }
 
@@ -267,7 +267,7 @@ public class AspectsAPI {
      * Gets all loaded aspects
      * @return A map of all loaded aspects
      */
-    public static java.util.Map<Identifier, Aspect> getAllAspects() {
+    public static java.util.Map<ResourceLocation, Aspect> getAllAspects() {
         return java.util.Collections.unmodifiableMap(ModRegistries.ASPECTS);
     }
 
@@ -275,7 +275,7 @@ public class AspectsAPI {
      * Adds a condition for when aura nodes should be fully visible.
      * @param condition A predicate that takes a PlayerEntity and boolean indicating if the node has aspects
      */
-    public static void addAuraNodeVisibilityCondition(BiPredicate<PlayerEntity, Boolean> condition) {
+    public static void addAuraNodeVisibilityCondition(BiPredicate<Player, Boolean> condition) {
         AuraNodeVisibilityConfig.addVisibilityCondition(condition);
     }
 

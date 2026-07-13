@@ -7,10 +7,10 @@ import dev.overgrown.aspectslib.aspects.client.tooltip.AspectTooltipData;
 import dev.overgrown.aspectslib.aspects.data.AspectData;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.item.TooltipData;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.tooltip.TooltipComponent;
+import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -34,8 +34,8 @@ import java.util.Optional;
 @Mixin(ItemStack.class)
 public abstract class ItemStackClientMixin {
 
-    @Inject(method = "getTooltipData", at = @At("HEAD"), cancellable = true)
-    private void addAspectTooltipData(CallbackInfoReturnable<Optional<TooltipData>> cir) {
+    @Inject(method = "getTooltipImage", at = @At("HEAD"), cancellable = true)
+    private void addAspectTooltipData(CallbackInfoReturnable<Optional<TooltipComponent>> cir) {
         IAspectDataProvider provider = (IAspectDataProvider) this;
         AspectData aspectData = provider.aspectslib$getAspectData();
 
@@ -44,8 +44,8 @@ public abstract class ItemStackClientMixin {
         }
 
         // Check if we should show aspects based on conditions
-        MinecraftClient client = MinecraftClient.getInstance();
-        PlayerEntity player = client.player;
+        Minecraft client = Minecraft.getInstance();
+        Player player = client.player;
 
         if (!AspectsTooltipConfig.shouldShowTooltip((ItemStack)(Object)this, player)) {
             return;

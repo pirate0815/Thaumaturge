@@ -3,7 +3,7 @@ package dev.overgrown.aspectslib.spell.modifier;
 import dev.overgrown.aspectslib.AspectsLib;
 import dev.overgrown.aspectslib.spell.SpellContext;
 import dev.overgrown.aspectslib.spell.SpellMetadata;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Chain modifier: The spell bounces to additional targets.
@@ -16,7 +16,7 @@ public final class ChainModifier implements SpellModifier {
     private final double maxRange;
 
     @Override
-    public Identifier getId() {
+    public ResourceLocation getId() {
         return AspectsLib.identifier("chain");
     }
 

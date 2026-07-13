@@ -1,14 +1,16 @@
 package dev.overgrown.thaumaturge.client.render;
 
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.passive.SheepEntity;
-import net.minecraft.util.DyeColor;
-import net.minecraft.util.math.*;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.animal.Sheep;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector2f;
-
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 import java.awt.*;
 
 public class LaserRenderer {
@@ -83,7 +85,7 @@ public class LaserRenderer {
     }
 
     public LaserRenderer bloom(int bloom) {
-        this.bloom = MathHelper.clamp(bloom, 0, 10);
+        this.bloom = Mth.clamp(bloom, 0, 10);
         return this;
     }
 
@@ -155,31 +157,31 @@ public class LaserRenderer {
         return this;
     }
 
-    public void face(MatrixStack matrixStack, Vec3d origin, Vec3d target) {
+    public void face(PoseStack matrixStack, Vec3 origin, Vec3 target) {
         faceVec(matrixStack, origin, target);
-        matrixStack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(90));
+        matrixStack.mulPose(Axis.XP.rotationDegrees(90));
     }
 
-    public void faceAndRender(MatrixStack matrixStack, VertexConsumerProvider bufferSource, Vec3d origin, Vec3d target, int ticks, float partialTick) {
-        matrixStack.push();
+    public void faceAndRender(PoseStack matrixStack, MultiBufferSource bufferSource, Vec3 origin, Vec3 target, int ticks, float partialTick) {
+        matrixStack.pushPose();
         this.face(matrixStack, origin, target);
         this.render(matrixStack, bufferSource, ticks, partialTick);
-        matrixStack.pop();
+        matrixStack.popPose();
     }
 
-    public void render(MatrixStack matrixStack, VertexConsumerProvider bufferSource, int ticks, float partialTick) {
+    public void render(PoseStack matrixStack, MultiBufferSource bufferSource, int ticks, float partialTick) {
         var rot = this.rotation;
 
         if (this.rotationSpeed > 0F) {
             rot += (ticks + partialTick) * rotationSpeed;
         }
 
-        matrixStack.push();
-        matrixStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(rot % 360F));
+        matrixStack.pushPose();
+        matrixStack.mulPose(Axis.YP.rotationDegrees(rot % 360F));
 
         var consumer = bufferSource.getBuffer(this.normalTransparency ? ModRenderLayers.LASER_NORMAL_TRANSPARENCY : ModRenderLayers.LASER);
         var size = new Vector2f(this.size).mul(this.opacityAndSizeModifier);
-        var box = new Box(-size.x / 2F, 0, -size.y / 2F, size.x / 2F, this.length, size.y / 2F);
+        var box = new AABB(-size.x / 2F, 0, -size.y / 2F, size.x / 2F, this.length, size.y / 2F);
 
         if (this.coreOpacity > 0F) {
             var coreColor = this.coreColor;
@@ -193,11 +195,11 @@ public class LaserRenderer {
 
         if (this.glowOpacity > 0F) {
             for (int i = 0; i < this.bloom + 1; i++) {
-                renderFilledBox(matrixStack, consumer, box.expand(i * 0.5F * 0.0625F), r, g, b, (1F / i / 2) * this.glowOpacity * this.opacityAndSizeModifier, 15728640);
+                renderFilledBox(matrixStack, consumer, box.inflate(i * 0.5F * 0.0625F), r, g, b, (1F / i / 2) * this.glowOpacity * this.opacityAndSizeModifier, 15728640);
             }
         }
 
-        matrixStack.pop();
+        matrixStack.popPose();
     }
 
     private Color getRenderedGlowColor(int ticks, float partialTick) {
@@ -208,56 +210,56 @@ public class LaserRenderer {
             int l = j % k;
             int m = (j + 1) % k;
             float f = ((float) (ticks % rate) + partialTick) / (float) rate;
-            float[] fs = SheepEntity.getRgbColor(DyeColor.byId(l));
-            float[] gs = SheepEntity.getRgbColor(DyeColor.byId(m));
+            float[] fs = Sheep.getColorArray(DyeColor.byId(l));
+            float[] gs = Sheep.getColorArray(DyeColor.byId(m));
             return new Color(fs[0] * (1.0F - f) + gs[0] * f, fs[1] * (1.0F - f) + gs[1] * f, fs[2] * (1.0F - f) + gs[2] * f);
         } else {
             return this.glowColor;
         }
     }
 
-    public static void faceVec(MatrixStack poseStack, Vec3d src, Vec3d dst) {
+    public static void faceVec(PoseStack poseStack, Vec3 src, Vec3 dst) {
         double x = dst.x - src.x;
         double y = dst.y - src.y;
         double z = dst.z - src.z;
-        double diff = MathHelper.sqrt((float) (x * x + z * z));
+        double diff = Mth.sqrt((float) (x * x + z * z));
         float yaw = (float) (Math.atan2(z, x) * 180 / Math.PI) - 90;
         float pitch = (float) -(Math.atan2(y, diff) * 180 / Math.PI);
 
-        poseStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-yaw));
-        poseStack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(pitch));
+        poseStack.mulPose(Axis.YP.rotationDegrees(-yaw));
+        poseStack.mulPose(Axis.XP.rotationDegrees(pitch));
     }
 
-    public static void renderFilledBox(MatrixStack stack, VertexConsumer vertexConsumer, Box box, float red, float green, float blue, float alpha, int combinedLightIn) {
-        Matrix4f matrix = stack.peek().getPositionMatrix();
-        vertexConsumer.vertex(matrix, (float) box.minX, (float) box.maxY, (float) box.minZ).color(red, green, blue, alpha).light(combinedLightIn).next();
-        vertexConsumer.vertex(matrix, (float) box.minX, (float) box.maxY, (float) box.maxZ).color(red, green, blue, alpha).light(combinedLightIn).next();
-        vertexConsumer.vertex(matrix, (float) box.maxX, (float) box.maxY, (float) box.maxZ).color(red, green, blue, alpha).light(combinedLightIn).next();
-        vertexConsumer.vertex(matrix, (float) box.maxX, (float) box.maxY, (float) box.minZ).color(red, green, blue, alpha).light(combinedLightIn).next();
+    public static void renderFilledBox(PoseStack stack, VertexConsumer vertexConsumer, AABB box, float red, float green, float blue, float alpha, int combinedLightIn) {
+        Matrix4f matrix = stack.last().pose();
+        vertexConsumer.vertex(matrix, (float) box.minX, (float) box.maxY, (float) box.minZ).color(red, green, blue, alpha).uv2(combinedLightIn).endVertex();
+        vertexConsumer.vertex(matrix, (float) box.minX, (float) box.maxY, (float) box.maxZ).color(red, green, blue, alpha).uv2(combinedLightIn).endVertex();
+        vertexConsumer.vertex(matrix, (float) box.maxX, (float) box.maxY, (float) box.maxZ).color(red, green, blue, alpha).uv2(combinedLightIn).endVertex();
+        vertexConsumer.vertex(matrix, (float) box.maxX, (float) box.maxY, (float) box.minZ).color(red, green, blue, alpha).uv2(combinedLightIn).endVertex();
 
-        vertexConsumer.vertex(matrix, (float) box.minX, (float) box.minY, (float) box.minZ).color(red, green, blue, alpha).light(combinedLightIn).next();
-        vertexConsumer.vertex(matrix, (float) box.maxX, (float) box.minY, (float) box.minZ).color(red, green, blue, alpha).light(combinedLightIn).next();
-        vertexConsumer.vertex(matrix, (float) box.maxX, (float) box.minY, (float) box.maxZ).color(red, green, blue, alpha).light(combinedLightIn).next();
-        vertexConsumer.vertex(matrix, (float) box.minX, (float) box.minY, (float) box.maxZ).color(red, green, blue, alpha).light(combinedLightIn).next();
+        vertexConsumer.vertex(matrix, (float) box.minX, (float) box.minY, (float) box.minZ).color(red, green, blue, alpha).uv2(combinedLightIn).endVertex();
+        vertexConsumer.vertex(matrix, (float) box.maxX, (float) box.minY, (float) box.minZ).color(red, green, blue, alpha).uv2(combinedLightIn).endVertex();
+        vertexConsumer.vertex(matrix, (float) box.maxX, (float) box.minY, (float) box.maxZ).color(red, green, blue, alpha).uv2(combinedLightIn).endVertex();
+        vertexConsumer.vertex(matrix, (float) box.minX, (float) box.minY, (float) box.maxZ).color(red, green, blue, alpha).uv2(combinedLightIn).endVertex();
 
-        vertexConsumer.vertex(matrix, (float) box.minX, (float) box.minY, (float) box.minZ).color(red, green, blue, alpha).light(combinedLightIn).next();
-        vertexConsumer.vertex(matrix, (float) box.minX, (float) box.maxY, (float) box.minZ).color(red, green, blue, alpha).light(combinedLightIn).next();
-        vertexConsumer.vertex(matrix, (float) box.maxX, (float) box.maxY, (float) box.minZ).color(red, green, blue, alpha).light(combinedLightIn).next();
-        vertexConsumer.vertex(matrix, (float) box.maxX, (float) box.minY, (float) box.minZ).color(red, green, blue, alpha).light(combinedLightIn).next();
+        vertexConsumer.vertex(matrix, (float) box.minX, (float) box.minY, (float) box.minZ).color(red, green, blue, alpha).uv2(combinedLightIn).endVertex();
+        vertexConsumer.vertex(matrix, (float) box.minX, (float) box.maxY, (float) box.minZ).color(red, green, blue, alpha).uv2(combinedLightIn).endVertex();
+        vertexConsumer.vertex(matrix, (float) box.maxX, (float) box.maxY, (float) box.minZ).color(red, green, blue, alpha).uv2(combinedLightIn).endVertex();
+        vertexConsumer.vertex(matrix, (float) box.maxX, (float) box.minY, (float) box.minZ).color(red, green, blue, alpha).uv2(combinedLightIn).endVertex();
 
-        vertexConsumer.vertex(matrix, (float) box.minX, (float) box.minY, (float) box.maxZ).color(red, green, blue, alpha).light(combinedLightIn).next();
-        vertexConsumer.vertex(matrix, (float) box.maxX, (float) box.minY, (float) box.maxZ).color(red, green, blue, alpha).light(combinedLightIn).next();
-        vertexConsumer.vertex(matrix, (float) box.maxX, (float) box.maxY, (float) box.maxZ).color(red, green, blue, alpha).light(combinedLightIn).next();
-        vertexConsumer.vertex(matrix, (float) box.minX, (float) box.maxY, (float) box.maxZ).color(red, green, blue, alpha).light(combinedLightIn).next();
+        vertexConsumer.vertex(matrix, (float) box.minX, (float) box.minY, (float) box.maxZ).color(red, green, blue, alpha).uv2(combinedLightIn).endVertex();
+        vertexConsumer.vertex(matrix, (float) box.maxX, (float) box.minY, (float) box.maxZ).color(red, green, blue, alpha).uv2(combinedLightIn).endVertex();
+        vertexConsumer.vertex(matrix, (float) box.maxX, (float) box.maxY, (float) box.maxZ).color(red, green, blue, alpha).uv2(combinedLightIn).endVertex();
+        vertexConsumer.vertex(matrix, (float) box.minX, (float) box.maxY, (float) box.maxZ).color(red, green, blue, alpha).uv2(combinedLightIn).endVertex();
 
-        vertexConsumer.vertex(matrix, (float) box.maxX, (float) box.minY, (float) box.minZ).color(red, green, blue, alpha).light(combinedLightIn).next();
-        vertexConsumer.vertex(matrix, (float) box.maxX, (float) box.maxY, (float) box.minZ).color(red, green, blue, alpha).light(combinedLightIn).next();
-        vertexConsumer.vertex(matrix, (float) box.maxX, (float) box.maxY, (float) box.maxZ).color(red, green, blue, alpha).light(combinedLightIn).next();
-        vertexConsumer.vertex(matrix, (float) box.maxX, (float) box.minY, (float) box.maxZ).color(red, green, blue, alpha).light(combinedLightIn).next();
+        vertexConsumer.vertex(matrix, (float) box.maxX, (float) box.minY, (float) box.minZ).color(red, green, blue, alpha).uv2(combinedLightIn).endVertex();
+        vertexConsumer.vertex(matrix, (float) box.maxX, (float) box.maxY, (float) box.minZ).color(red, green, blue, alpha).uv2(combinedLightIn).endVertex();
+        vertexConsumer.vertex(matrix, (float) box.maxX, (float) box.maxY, (float) box.maxZ).color(red, green, blue, alpha).uv2(combinedLightIn).endVertex();
+        vertexConsumer.vertex(matrix, (float) box.maxX, (float) box.minY, (float) box.maxZ).color(red, green, blue, alpha).uv2(combinedLightIn).endVertex();
 
-        vertexConsumer.vertex(matrix, (float) box.minX, (float) box.minY, (float) box.minZ).color(red, green, blue, alpha).light(combinedLightIn).next();
-        vertexConsumer.vertex(matrix, (float) box.minX, (float) box.minY, (float) box.maxZ).color(red, green, blue, alpha).light(combinedLightIn).next();
-        vertexConsumer.vertex(matrix, (float) box.minX, (float) box.maxY, (float) box.maxZ).color(red, green, blue, alpha).light(combinedLightIn).next();
-        vertexConsumer.vertex(matrix, (float) box.minX, (float) box.maxY, (float) box.minZ).color(red, green, blue, alpha).light(combinedLightIn).next();
+        vertexConsumer.vertex(matrix, (float) box.minX, (float) box.minY, (float) box.minZ).color(red, green, blue, alpha).uv2(combinedLightIn).endVertex();
+        vertexConsumer.vertex(matrix, (float) box.minX, (float) box.minY, (float) box.maxZ).color(red, green, blue, alpha).uv2(combinedLightIn).endVertex();
+        vertexConsumer.vertex(matrix, (float) box.minX, (float) box.maxY, (float) box.maxZ).color(red, green, blue, alpha).uv2(combinedLightIn).endVertex();
+        vertexConsumer.vertex(matrix, (float) box.minX, (float) box.maxY, (float) box.minZ).color(red, green, blue, alpha).uv2(combinedLightIn).endVertex();
     }
 }

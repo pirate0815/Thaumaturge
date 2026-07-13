@@ -5,29 +5,29 @@ import dev.overgrown.thaumaturge.block.faucet.FaucetBlockEntity;
 import dev.overgrown.thaumaturge.item.focus.FocusItem;
 import dev.overgrown.thaumaturge.spell.input.ComboPattern;
 import dev.overgrown.thaumaturge.spell.input.GauntletInteractionBlocklist;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.client.item.TooltipContext;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.Hand;
-import net.minecraft.util.TypedActionResult;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkSectionPos;
-import net.minecraft.world.RaycastContext;
-import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 
 /**
  * Base class for all gauntlet items in the Thaumaturge mod.
@@ -52,7 +52,7 @@ public abstract class ResonanceGauntletItem extends Item {
     private static final String KEY_FOCI   = "Foci";
     private static final String KEY_FAUCET = "faucet_cords";
 
-    protected ResonanceGauntletItem(Settings settings) {
+    protected ResonanceGauntletItem(Properties settings) {
         super(settings);
     }
 
@@ -61,41 +61,41 @@ public abstract class ResonanceGauntletItem extends Item {
 
     // Item.use -> RIGHT input
     @Override
-    public TypedActionResult<ItemStack> use(World world, PlayerEntity user, Hand hand) {
-        ItemStack stack = user.getStackInHand(hand);
-        if (world.isClient) return TypedActionResult.pass(stack);
+    public InteractionResultHolder<ItemStack> use(Level world, Player user, InteractionHand hand) {
+        ItemStack stack = user.getItemInHand(hand);
+        if (world.isClientSide) return InteractionResultHolder.pass(stack);
 
-        ServerPlayerEntity player = (ServerPlayerEntity) user;
+        ServerPlayer player = (ServerPlayer) user;
 
         // Sneak-right: faucet management / focus drop
-        if (player.isSneaking()) {
+        if (player.isShiftKeyDown()) {
             return handleSneak(stack, player, world);
         }
 
         // Check block interaction suppression
-        HitResult hit = user.raycast(4.5, 1.0f, false);
+        HitResult hit = user.pick(4.5, 1.0f, false);
         if (hit instanceof BlockHitResult blockHit
                 && GauntletInteractionBlocklist.isSuppressed(world, blockHit.getBlockPos())) {
             // The block will handle this interaction; don't count as spell input.
-            return TypedActionResult.pass(stack);
+            return InteractionResultHolder.pass(stack);
         }
 
         // Combo inputs are handled client-side by GauntletComboMixin.
         // The client detects the 3-input pattern and sends a C2S packet.
-        return TypedActionResult.success(stack);
+        return InteractionResultHolder.success(stack);
     }
 
     // Focus NBT management
-    public NbtList getFoci(ItemStack stack) {
-        NbtCompound nbt = stack.getOrCreateNbt();
-        if (!nbt.contains(KEY_FOCI, NbtElement.LIST_TYPE)) {
-            nbt.put(KEY_FOCI, new NbtList());
+    public ListTag getFoci(ItemStack stack) {
+        CompoundTag nbt = stack.getOrCreateTag();
+        if (!nbt.contains(KEY_FOCI, Tag.TAG_LIST)) {
+            nbt.put(KEY_FOCI, new ListTag());
         }
-        return nbt.getList(KEY_FOCI, NbtCompound.COMPOUND_TYPE);
+        return nbt.getList(KEY_FOCI, CompoundTag.TAG_COMPOUND);
     }
 
-    public void setFoci(ItemStack stack, NbtList foci) {
-        stack.getOrCreateNbt().put(KEY_FOCI, foci);
+    public void setFoci(ItemStack stack, ListTag foci) {
+        stack.getOrCreateTag().put(KEY_FOCI, foci);
     }
 
     /**
@@ -106,13 +106,13 @@ public abstract class ResonanceGauntletItem extends Item {
     public boolean addFocus(ItemStack gauntletStack, ItemStack focusStack) {
         if (!(focusStack.getItem() instanceof FocusItem)) return false;
 
-        NbtList foci = getFoci(gauntletStack);
+        ListTag foci = getFoci(gauntletStack);
         if (foci.size() >= getFocusSlots()) return false;
 
         ItemStack copy = focusStack.copy();
         copy.setCount(1);
-        NbtCompound focusNbt = new NbtCompound();
-        copy.writeNbt(focusNbt);
+        CompoundTag focusNbt = new CompoundTag();
+        copy.save(focusNbt);
         foci.add(focusNbt);
         setFoci(gauntletStack, foci);
         return true;
@@ -122,39 +122,39 @@ public abstract class ResonanceGauntletItem extends Item {
      * Removes and returns the focus in the given slot, or empty if none.
      */
     public Optional<ItemStack> removeFocus(ItemStack gauntletStack, int slot) {
-        NbtList foci = getFoci(gauntletStack);
+        ListTag foci = getFoci(gauntletStack);
         if (slot >= foci.size()) return Optional.empty();
-        NbtCompound removed = foci.getCompound(slot);
+        CompoundTag removed = foci.getCompound(slot);
         foci.remove(slot);
         setFoci(gauntletStack, foci);
-        return Optional.of(ItemStack.fromNbt(removed));
+        return Optional.of(ItemStack.of(removed));
     }
 
     /** Tooltip */
     @Override
-    public void appendTooltip(ItemStack stack, @Nullable World world,
-                              List<Text> tooltip, TooltipContext context) {
-        super.appendTooltip(stack, world, tooltip, context);
+    public void appendHoverText(ItemStack stack, @Nullable Level world,
+                              List<Component> tooltip, TooltipFlag context) {
+        super.appendHoverText(stack, world, tooltip, context);
 
-        tooltip.add(Text.translatable("gauntlet.thaumaturge.slots",
-                getFocusSlots()).formatted(Formatting.GRAY));
+        tooltip.add(Component.translatable("gauntlet.thaumaturge.slots",
+                getFocusSlots()).withStyle(ChatFormatting.GRAY));
 
-        NbtList foci = getFoci(stack);
+        ListTag foci = getFoci(stack);
         for (int i = 0; i < getFocusSlots(); i++) {
             ComboPattern pattern = ComboPattern.ALL.get(i);
             if (i < foci.size()) {
-                ItemStack focus = ItemStack.fromNbt(foci.getCompound(i));
-                String name = focus.hasCustomName()
-                        ? focus.getName().getString()
+                ItemStack focus = ItemStack.of(foci.getCompound(i));
+                String name = focus.hasCustomHoverName()
+                        ? focus.getHoverName().getString()
                         : focus.getItem().getName(focus).getString();
-                tooltip.add(Text.literal("  " + pattern.getName() + ": ")
-                        .formatted(Formatting.DARK_AQUA)
-                        .append(Text.literal(name).formatted(Formatting.WHITE)));
+                tooltip.add(Component.literal("  " + pattern.getName() + ": ")
+                        .withStyle(ChatFormatting.DARK_AQUA)
+                        .append(Component.literal(name).withStyle(ChatFormatting.WHITE)));
             } else {
-                tooltip.add(Text.literal("  " + pattern.getName() + ": ")
-                        .formatted(Formatting.DARK_AQUA)
-                        .append(Text.translatable("gauntlet.thaumaturge.empty_slot")
-                                .formatted(Formatting.DARK_GRAY)));
+                tooltip.add(Component.literal("  " + pattern.getName() + ": ")
+                        .withStyle(ChatFormatting.DARK_AQUA)
+                        .append(Component.translatable("gauntlet.thaumaturge.empty_slot")
+                                .withStyle(ChatFormatting.DARK_GRAY)));
             }
         }
     }
@@ -163,24 +163,24 @@ public abstract class ResonanceGauntletItem extends Item {
     /**
      * Sneak + right-click: drop all foci back to player, or enter faucet-link mode.
      */
-    private TypedActionResult<ItemStack> handleSneak(ItemStack stack,
-                                                     ServerPlayerEntity player,
-                                                     World world) {
-        NbtList foci = getFoci(stack);
+    private InteractionResultHolder<ItemStack> handleSneak(ItemStack stack,
+                                                     ServerPlayer player,
+                                                     Level world) {
+        ListTag foci = getFoci(stack);
         if (!foci.isEmpty()) {
             // Return all foci to the player
             for (int i = 0; i < foci.size(); i++) {
-                ItemStack focus = ItemStack.fromNbt(foci.getCompound(i));
-                if (!player.giveItemStack(focus)) {
-                    player.dropItem(focus, false);
+                ItemStack focus = ItemStack.of(foci.getCompound(i));
+                if (!player.addItem(focus)) {
+                    player.drop(focus, false);
                 }
             }
-            setFoci(stack, new NbtList());
-            return TypedActionResult.success(stack);
+            setFoci(stack, new ListTag());
+            return InteractionResultHolder.success(stack);
         }
 
         // Faucet-link management
-        NbtCompound nbt = stack.getOrCreateNbt();
+        CompoundTag nbt = stack.getOrCreateTag();
         if (nbt.contains(KEY_FAUCET)) {
             return handleFaucetTarget(stack, player, world, nbt);
         } else {
@@ -188,53 +188,53 @@ public abstract class ResonanceGauntletItem extends Item {
         }
     }
 
-    private TypedActionResult<ItemStack> handleFaucetSelection(ItemStack stack,
-                                                               ServerPlayerEntity player,
-                                                               World world,
-                                                               NbtCompound nbt) {
-        BlockHitResult result = raycast(world, player, RaycastContext.FluidHandling.ANY);
+    private InteractionResultHolder<ItemStack> handleFaucetSelection(ItemStack stack,
+                                                               ServerPlayer player,
+                                                               Level world,
+                                                               CompoundTag nbt) {
+        BlockHitResult result = getPlayerPOVHitResult(world, player, ClipContext.Fluid.ANY);
         if (result.getType() == HitResult.Type.BLOCK
                 && world.getBlockEntity(result.getBlockPos()) instanceof FaucetBlockEntity) {
             nbt.putLong(KEY_FAUCET, result.getBlockPos().asLong());
-            if (world.isClient) {
-                player.sendMessage(Text.translatable("block.thaumaturge.faucet.selection"), true);
+            if (world.isClientSide) {
+                player.displayClientMessage(Component.translatable("block.thaumaturge.faucet.selection"), true);
             }
-            return TypedActionResult.success(stack);
+            return InteractionResultHolder.success(stack);
         }
-        return TypedActionResult.pass(stack);
+        return InteractionResultHolder.pass(stack);
     }
 
-    private TypedActionResult<ItemStack> handleFaucetTarget(ItemStack stack,
-                                                            ServerPlayerEntity player,
-                                                            World world,
-                                                            NbtCompound nbt) {
-        BlockPos faucetPos = BlockPos.fromLong(nbt.getLong(KEY_FAUCET));
-        if (!world.isClient) nbt.remove(KEY_FAUCET);
+    private InteractionResultHolder<ItemStack> handleFaucetTarget(ItemStack stack,
+                                                            ServerPlayer player,
+                                                            Level world,
+                                                            CompoundTag nbt) {
+        BlockPos faucetPos = BlockPos.of(nbt.getLong(KEY_FAUCET));
+        if (!world.isClientSide) nbt.remove(KEY_FAUCET);
 
-        boolean loaded = world.isChunkLoaded(
-                ChunkSectionPos.getSectionCoord(faucetPos.getX()),
-                ChunkSectionPos.getSectionCoord(faucetPos.getZ()));
+        boolean loaded = world.hasChunk(
+                SectionPos.blockToSectionCoord(faucetPos.getX()),
+                SectionPos.blockToSectionCoord(faucetPos.getZ()));
 
         if (loaded && world.getBlockEntity(faucetPos) instanceof FaucetBlockEntity faucet) {
-            BlockHitResult result = raycast(world, player, RaycastContext.FluidHandling.ANY);
+            BlockHitResult result = getPlayerPOVHitResult(world, player, ClipContext.Fluid.ANY);
             if (result.getType() == HitResult.Type.BLOCK) {
                 BlockPos targetPos = result.getBlockPos();
                 BlockEntity te = world.getBlockEntity(targetPos);
-                if (te instanceof AspectContainer && targetPos.isWithinDistance(faucetPos, 16)) {
-                    if (!world.isClient) faucet.setTarget(targetPos);
-                    else player.sendMessage(Text.translatable("block.thaumaturge.faucet.success"), true);
-                    return TypedActionResult.success(stack);
+                if (te instanceof AspectContainer && targetPos.closerThan(faucetPos, 16)) {
+                    if (!world.isClientSide) faucet.setTarget(targetPos);
+                    else player.displayClientMessage(Component.translatable("block.thaumaturge.faucet.success"), true);
+                    return InteractionResultHolder.success(stack);
                 } else if (targetPos.equals(faucetPos)) {
-                    if (!world.isClient) faucet.setTarget(null);
-                    else player.sendMessage(Text.translatable("block.thaumaturge.faucet.unlink"), true);
-                    return TypedActionResult.success(stack);
+                    if (!world.isClientSide) faucet.setTarget(null);
+                    else player.displayClientMessage(Component.translatable("block.thaumaturge.faucet.unlink"), true);
+                    return InteractionResultHolder.success(stack);
                 }
             }
         }
 
-        if (world.isClient) {
-            player.sendMessage(Text.translatable("block.thaumaturge.faucet.failure"), true);
+        if (world.isClientSide) {
+            player.displayClientMessage(Component.translatable("block.thaumaturge.faucet.failure"), true);
         }
-        return TypedActionResult.fail(stack);
+        return InteractionResultHolder.fail(stack);
     }
 }

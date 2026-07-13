@@ -4,28 +4,27 @@ import dev.overgrown.aspectslib.AspectsLib;
 import dev.overgrown.aspectslib.spell.cost.SpellDuration;
 import dev.overgrown.aspectslib.spell.cost.SpellRange;
 import dev.overgrown.thaumaturge.spell.component.GauntletSpellEffect;
-import net.minecraft.block.BlockState;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-
 import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Terra (Earth) — Deals projectile damage. Breaks weak blocks.
  */
 public class TerraEffect implements GauntletSpellEffect {
 
-    private static final Identifier ID = AspectsLib.identifier("terra");
+    private static final ResourceLocation ID = AspectsLib.identifier("terra");
 
     @Override
-    public Identifier getAspectId() {
+    public ResourceLocation getAspectId() {
         return ID;
     }
 
     @Override
-    public Map<Identifier, Integer> getAspectIntensities() {
+    public Map<ResourceLocation, Integer> getAspectIntensities() {
         return Map.of(ID, 4);
     }
 
@@ -46,7 +45,7 @@ public class TerraEffect implements GauntletSpellEffect {
 
         for (Entity target : ctx.entityTargets()) {
             if (target instanceof LivingEntity living) {
-                living.damage(ctx.world().getDamageSources().magic(), damage);
+                living.hurt(ctx.world().damageSources().magic(), damage);
                 acted = true;
             }
         }
@@ -55,9 +54,9 @@ public class TerraEffect implements GauntletSpellEffect {
         if (!acted && ctx.hasBlockTargets()) {
             for (BlockPos target : ctx.blockTargets()) {
                 BlockState state = ctx.world().getBlockState(target);
-                float hardness = state.getHardness(ctx.world(), target);
+                float hardness = state.getDestroySpeed(ctx.world(), target);
                 if (hardness >= 0 && hardness <= 1.5f && !state.isAir()) {
-                    ctx.world().breakBlock(target, true, ctx.caster());
+                    ctx.world().destroyBlock(target, true, ctx.caster());
                     acted = true;
                     break;
                 }

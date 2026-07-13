@@ -4,8 +4,8 @@ import dev.overgrown.aspectslib.AspectsLib;
 import dev.overgrown.aspectslib.spell.Spell;
 import dev.overgrown.aspectslib.spell.SpellContext;
 import dev.overgrown.aspectslib.spell.SpellMetadata;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 
 /**
  * Echo modifier: After the main spell executes, it casts again (at half
@@ -17,7 +17,7 @@ public final class EchoModifier implements SpellModifier {
     private final double potencyFactor;
 
     @Override
-    public Identifier getId() {
+    public ResourceLocation getId() {
         return AspectsLib.identifier("echo");
     }
 
@@ -43,7 +43,7 @@ public final class EchoModifier implements SpellModifier {
     public void onPostExecute(SpellContext ctx, boolean success) {
         if (!success) return;
 
-        ServerWorld serverWorld = ctx.getWorld();
+        ServerLevel serverWorld = ctx.getWorld();
         Spell originalSpell = ctx.getSpell();
 
         serverWorld.getServer().execute(() -> {

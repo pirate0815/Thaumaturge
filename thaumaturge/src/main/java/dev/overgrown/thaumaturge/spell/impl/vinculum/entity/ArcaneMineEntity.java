@@ -2,22 +2,21 @@ package dev.overgrown.thaumaturge.spell.impl.vinculum.entity;
 
 import dev.overgrown.thaumaturge.spell.component.GauntletSpellEffect;
 import dev.overgrown.thaumaturge.spell.component.GauntletSpellEffectRegistry;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.data.DataTracker;
-import net.minecraft.entity.data.TrackedData;
-import net.minecraft.entity.data.TrackedDataHandlerRegistry;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Box;
-import net.minecraft.world.World;
-
 import java.util.*;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 
 /**
  * Proximity-triggered arcane mine that stores a focus's spell payload and
@@ -36,21 +35,21 @@ import java.util.*;
  */
 public class ArcaneMineEntity extends Entity {
 
-    private static final TrackedData<Integer> ARMING_TIME =
-            DataTracker.registerData(ArcaneMineEntity.class, TrackedDataHandlerRegistry.INTEGER);
-    private static final TrackedData<Boolean> ARMED =
-            DataTracker.registerData(ArcaneMineEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
-    private static final TrackedData<Boolean> TRIGGERED =
-            DataTracker.registerData(ArcaneMineEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
+    private static final EntityDataAccessor<Integer> ARMING_TIME =
+            SynchedEntityData.defineId(ArcaneMineEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> ARMED =
+            SynchedEntityData.defineId(ArcaneMineEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> TRIGGERED =
+            SynchedEntityData.defineId(ArcaneMineEntity.class, EntityDataSerializers.BOOLEAN);
 
     private UUID casterUuid;
-    private final Map<Identifier, Identifier> storedAspects; // aspect → modifier
+    private final Map<ResourceLocation, ResourceLocation> storedAspects; // aspect → modifier
     private String spellTier;
     private int triggerCooldown = 0;
 
     // ── Constructors ──────────────────────────────────────────────────────────
 
-    public ArcaneMineEntity(EntityType<?> type, World world) {
+    public ArcaneMineEntity(EntityType<?> type, Level world) {
         super(type, world);
         this.storedAspects = new LinkedHashMap<>();
         this.spellTier     = "advanced";
@@ -58,35 +57,35 @@ public class ArcaneMineEntity extends Entity {
         this.setNoGravity(true);
     }
 
-    public ArcaneMineEntity(World world, ServerPlayerEntity caster,
-                            Map<Identifier, Identifier> aspects, String tier) {
+    public ArcaneMineEntity(Level world, ServerPlayer caster,
+                            Map<ResourceLocation, ResourceLocation> aspects, String tier) {
         this(dev.overgrown.thaumaturge.registry.ModEntities.ARCANE_MINE, world);
-        this.casterUuid = caster.getUuid();
+        this.casterUuid = caster.getUUID();
         this.storedAspects.putAll(aspects);
         this.spellTier = tier;
-        this.setPosition(caster.getX(), caster.getY(), caster.getZ());
-        this.dataTracker.set(ARMING_TIME, 40);
-        this.dataTracker.set(ARMED, false);
-        this.dataTracker.set(TRIGGERED, false);
+        this.setPos(caster.getX(), caster.getY(), caster.getZ());
+        this.entityData.set(ARMING_TIME, 40);
+        this.entityData.set(ARMED, false);
+        this.entityData.set(TRIGGERED, false);
     }
 
     @Override
-    protected void initDataTracker() {
-        this.dataTracker.startTracking(ARMING_TIME, 0);
-        this.dataTracker.startTracking(ARMED, false);
-        this.dataTracker.startTracking(TRIGGERED, false);
+    protected void defineSynchedData() {
+        this.entityData.define(ARMING_TIME, 0);
+        this.entityData.define(ARMED, false);
+        this.entityData.define(TRIGGERED, false);
     }
 
     @Override
     public void tick() {
         super.tick();
 
-        if (this.getWorld().isClient) {
+        if (this.level().isClientSide) {
             if (!this.isArmed() && !this.isTriggered()) {
                 for (int i = 0; i < 2; i++) {
                     double ox = (this.random.nextDouble() - 0.5) * 0.5;
                     double oz = (this.random.nextDouble() - 0.5) * 0.5;
-                    this.getWorld().addParticle(ParticleTypes.REVERSE_PORTAL,
+                    this.level().addParticle(ParticleTypes.REVERSE_PORTAL,
                             this.getX() + ox, this.getY() + 0.1, this.getZ() + oz,
                             0, 0.1, 0);
                 }
@@ -100,19 +99,19 @@ public class ArcaneMineEntity extends Entity {
         }
 
         if (!this.isArmed()) {
-            int t = this.dataTracker.get(ARMING_TIME);
+            int t = this.entityData.get(ARMING_TIME);
             if (t > 0) {
-                this.dataTracker.set(ARMING_TIME, t - 1);
+                this.entityData.set(ARMING_TIME, t - 1);
             } else {
-                this.dataTracker.set(ARMED, true);
-                this.getWorld().playSound(null, this.getBlockPos(),
-                        SoundEvents.BLOCK_RESPAWN_ANCHOR_SET_SPAWN,
-                        getSoundCategory(), 0.5f, 1.0f);
+                this.entityData.set(ARMED, true);
+                this.level().playSound(null, this.blockPosition(),
+                        SoundEvents.RESPAWN_ANCHOR_SET_SPAWN,
+                        getSoundSource(), 0.5f, 1.0f);
             }
         } else {
-            Box det = new Box(getX() - 0.5, getY(), getZ() - 0.5,
+            AABB det = new AABB(getX() - 0.5, getY(), getZ() - 0.5,
                     getX() + 0.5, getY() + 0.5, getZ() + 0.5);
-            List<Entity> candidates = this.getWorld().getOtherEntities(this, det,
+            List<Entity> candidates = this.level().getEntities(this, det,
                     e -> e.isAlive() && !e.isSpectator());
             if (!candidates.isEmpty()) {
                 trigger(candidates.get(0));
@@ -123,18 +122,18 @@ public class ArcaneMineEntity extends Entity {
     private void trigger(Entity triggerEntity) {
         if (this.isTriggered() || !this.isArmed()) return;
 
-        this.dataTracker.set(TRIGGERED, true);
+        this.entityData.set(TRIGGERED, true);
         this.triggerCooldown = 10;
 
-        this.getWorld().playSound(null, this.getBlockPos(),
-                SoundEvents.ENTITY_GENERIC_EXPLODE, getSoundCategory(), 0.7f, 1.2f);
+        this.level().playSound(null, this.blockPosition(),
+                SoundEvents.GENERIC_EXPLODE, getSoundSource(), 0.7f, 1.2f);
 
-        if (this.getWorld() instanceof ServerWorld sw) {
-            sw.spawnParticles(ParticleTypes.EXPLOSION,
+        if (this.level() instanceof ServerLevel sw) {
+            sw.sendParticles(ParticleTypes.EXPLOSION,
                     getX(), getY() + 0.5, getZ(), 5, 0.5, 0.5, 0.5, 0.1);
         }
 
-        ServerPlayerEntity caster = getCaster();
+        ServerPlayer caster = getCaster();
         if (caster != null && !storedAspects.isEmpty()) {
             applyStoredEffects(caster, triggerEntity);
         }
@@ -143,33 +142,33 @@ public class ArcaneMineEntity extends Entity {
     /**
      * Applies each stored aspect's effect to the trigger entity using the {@link GauntletSpellEffectRegistry}.
      */
-    private void applyStoredEffects(ServerPlayerEntity caster, Entity triggerEntity) {
-        if (!(getWorld() instanceof ServerWorld serverWorld)) return;
+    private void applyStoredEffects(ServerPlayer caster, Entity triggerEntity) {
+        if (!(level() instanceof ServerLevel serverWorld)) return;
 
-        for (Map.Entry<Identifier, Identifier> entry : storedAspects.entrySet()) {
-            Identifier aspectId   = entry.getKey();
-            Identifier modifierId = entry.getValue();
+        for (Map.Entry<ResourceLocation, ResourceLocation> entry : storedAspects.entrySet()) {
+            ResourceLocation aspectId   = entry.getKey();
+            ResourceLocation modifierId = entry.getValue();
 
             GauntletSpellEffectRegistry.get(aspectId).ifPresent(effect -> {
                 List<Entity> targets = switch (spellTier) {
                     case "lesser"  -> caster.isAlive() ? List.of(caster) : List.of();
                     case "greater" -> {
                         // AoE around the mine
-                        Box aoeBox = new Box(getX() - 3, getY() - 1, getZ() - 3,
+                        AABB aoeBox = new AABB(getX() - 3, getY() - 1, getZ() - 3,
                                 getX() + 3, getY() + 2, getZ() + 3);
-                        yield getWorld().getOtherEntities(caster, aoeBox,
+                        yield level().getEntities(caster, aoeBox,
                                 e -> e.isAlive() && !e.isSpectator());
                     }
                     default        -> triggerEntity.isAlive() ? List.of(triggerEntity) : List.of();
                 };
 
-                List<Identifier> mods = modifierId != null ? List.of(modifierId) : List.of();
+                List<ResourceLocation> mods = modifierId != null ? List.of(modifierId) : List.of();
 
                 GauntletSpellEffect.GauntletCastContext ctx =
                         new GauntletSpellEffect.GauntletCastContext(
                                 caster,
                                 serverWorld,
-                                getPos(),
+                                position(),
                                 targets,
                                 List.of(),
                                 spellTier,
@@ -184,11 +183,11 @@ public class ArcaneMineEntity extends Entity {
     }
 
     public boolean isArmed() {
-        return this.dataTracker.get(ARMED);
+        return this.entityData.get(ARMED);
     }
 
     public boolean isTriggered(){
-        return this.dataTracker.get(TRIGGERED);
+        return this.entityData.get(TRIGGERED);
     }
 
     @Override
@@ -205,43 +204,43 @@ public class ArcaneMineEntity extends Entity {
         return !this.isTriggered();
     }
 
-    private ServerPlayerEntity getCaster() {
-        if (casterUuid != null && getWorld() instanceof ServerWorld sw) {
-            return sw.getServer().getPlayerManager().getPlayer(casterUuid);
+    private ServerPlayer getCaster() {
+        if (casterUuid != null && level() instanceof ServerLevel sw) {
+            return sw.getServer().getPlayerList().getPlayer(casterUuid);
         }
         return null;
     }
 
     @Override
-    protected void readCustomDataFromNbt(NbtCompound nbt) {
-        if (!getType().isSaveable()) return;
-        this.dataTracker.set(ARMING_TIME, nbt.getInt("ArmingTime"));
-        this.dataTracker.set(ARMED, nbt.getBoolean("Armed"));
-        this.dataTracker.set(TRIGGERED, nbt.getBoolean("Triggered"));
+    protected void readAdditionalSaveData(CompoundTag nbt) {
+        if (!getType().canSerialize()) return;
+        this.entityData.set(ARMING_TIME, nbt.getInt("ArmingTime"));
+        this.entityData.set(ARMED, nbt.getBoolean("Armed"));
+        this.entityData.set(TRIGGERED, nbt.getBoolean("Triggered"));
         this.spellTier = nbt.getString("SpellTier");
-        if (nbt.containsUuid("CasterUUID")) this.casterUuid = nbt.getUuid("CasterUUID");
+        if (nbt.hasUUID("CasterUUID")) this.casterUuid = nbt.getUUID("CasterUUID");
 
         this.storedAspects.clear();
-        NbtList list = nbt.getList("StoredAspects", 10);
+        ListTag list = nbt.getList("StoredAspects", 10);
         for (int i = 0; i < list.size(); i++) {
-            NbtCompound c = list.getCompound(i);
-            this.storedAspects.put(new Identifier(c.getString("Aspect")),
-                    new Identifier(c.getString("Modifier")));
+            CompoundTag c = list.getCompound(i);
+            this.storedAspects.put(new ResourceLocation(c.getString("Aspect")),
+                    new ResourceLocation(c.getString("Modifier")));
         }
     }
 
     @Override
-    protected void writeCustomDataToNbt(NbtCompound nbt) {
-        if (!getType().isSaveable()) return;
-        nbt.putInt    ("ArmingTime", this.dataTracker.get(ARMING_TIME));
-        nbt.putBoolean("Armed",      this.dataTracker.get(ARMED));
-        nbt.putBoolean("Triggered",  this.dataTracker.get(TRIGGERED));
+    protected void addAdditionalSaveData(CompoundTag nbt) {
+        if (!getType().canSerialize()) return;
+        nbt.putInt    ("ArmingTime", this.entityData.get(ARMING_TIME));
+        nbt.putBoolean("Armed",      this.entityData.get(ARMED));
+        nbt.putBoolean("Triggered",  this.entityData.get(TRIGGERED));
         nbt.putString ("SpellTier",  this.spellTier);
-        if (this.casterUuid != null) nbt.putUuid("CasterUUID", this.casterUuid);
+        if (this.casterUuid != null) nbt.putUUID("CasterUUID", this.casterUuid);
 
-        NbtList list = new NbtList();
-        for (Map.Entry<Identifier, Identifier> e : storedAspects.entrySet()) {
-            NbtCompound c = new NbtCompound();
+        ListTag list = new ListTag();
+        for (Map.Entry<ResourceLocation, ResourceLocation> e : storedAspects.entrySet()) {
+            CompoundTag c = new CompoundTag();
             c.putString("Aspect",   e.getKey().toString());
             c.putString("Modifier", e.getValue().toString());
             list.add(c);

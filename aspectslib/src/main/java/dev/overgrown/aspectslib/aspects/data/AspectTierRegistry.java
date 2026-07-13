@@ -1,14 +1,13 @@
 package dev.overgrown.aspectslib.aspects.data;
 
 import dev.overgrown.aspectslib.AspectsLib;
-import net.minecraft.util.Identifier;
-
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import net.minecraft.resources.ResourceLocation;
 
 /**
- * Maps every Aspect {@link Identifier} to its {@link AspectTier}.
+ * Maps every Aspect {@link ResourceLocation} to its {@link AspectTier}.
  *
  * <p>Tier determines the per-intensity Aether cost used in
  * {@link dev.overgrown.aspectslib.spell.cost.AetherCostCalculator}:
@@ -20,11 +19,11 @@ import java.util.Map;
  * </ul>
  *
  * <p>All 38 canonical Aspects are pre-registered using the {@code aspectslib}
- * namespace. Mods that add custom Aspects should call {@link #register(Identifier, AspectTier)} during their {@code onInitialize}.
+ * namespace. Mods that add custom Aspects should call {@link #register(ResourceLocation, AspectTier)} during their {@code onInitialize}.
  */
 public final class AspectTierRegistry {
 
-    private static final Map<Identifier, AspectTier> REGISTRY = new HashMap<>();
+    private static final Map<ResourceLocation, AspectTier> REGISTRY = new HashMap<>();
 
     static {
         // Tier I: Primal
@@ -83,9 +82,9 @@ public final class AspectTierRegistry {
 
     /**
      * Registers a custom Aspect's tier.  Overwrites any previous registration
-     * for the same {@link Identifier}.
+     * for the same {@link ResourceLocation}.
      */
-    public static void register(Identifier aspectId, AspectTier tier) {
+    public static void register(ResourceLocation aspectId, AspectTier tier) {
         REGISTRY.put(aspectId, tier);
     }
 
@@ -94,12 +93,12 @@ public final class AspectTierRegistry {
      * Returns the {@link AspectTier} for {@code aspectId}, or
      * {@link AspectTier#PRIMAL} as a safe default when the id is unknown.
      */
-    public static AspectTier getTier(Identifier aspectId) {
+    public static AspectTier getTier(ResourceLocation aspectId) {
         return REGISTRY.getOrDefault(aspectId, AspectTier.PRIMAL);
     }
 
     /** Returns an unmodifiable view of all registrations. */
-    public static Map<Identifier, AspectTier> all() {
+    public static Map<ResourceLocation, AspectTier> all() {
         return Collections.unmodifiableMap(REGISTRY);
     }
 }

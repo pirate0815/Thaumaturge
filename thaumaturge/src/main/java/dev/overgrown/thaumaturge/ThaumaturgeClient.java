@@ -23,11 +23,11 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.minecraft.client.gui.screen.ingame.HandledScreens;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.block.entity.BlockEntityRendererFactories;
-import net.minecraft.client.render.entity.EmptyEntityRenderer;
-import net.minecraft.item.DyeableItem;
+import net.minecraft.client.gui.screens.MenuScreens;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
+import net.minecraft.client.renderer.entity.NoopRenderer;
+import net.minecraft.world.item.DyeableLeatherItem;
 
 public class ThaumaturgeClient implements ClientModInitializer {
 
@@ -39,7 +39,7 @@ public class ThaumaturgeClient implements ClientModInitializer {
             if (tintIndex > 0) {
                 return -1; // No tint for other layers
             }
-            return ((DyeableItem) stack.getItem()).getColor(stack);
+            return ((DyeableLeatherItem) stack.getItem()).getColor(stack);
         }, ModItems.BASIC_CASTING_GAUNTLET);
 
         // Registers the Apophenia model predicate
@@ -47,8 +47,8 @@ public class ThaumaturgeClient implements ClientModInitializer {
 
         // Entity Renderers
         EntityRendererRegistry.register(ModEntities.SPELL_BOLT, SpellBoltRenderer::new);
-        EntityRendererRegistry.register(ModEntities.ARCANE_MINE, EmptyEntityRenderer::new);
-        BlockEntityRendererFactories.register(ModBlocks.PEDESTAL_BE, PedestalBlockEntityRenderer::new);
+        EntityRendererRegistry.register(ModEntities.ARCANE_MINE, NoopRenderer::new);
+        BlockEntityRenderers.register(ModBlocks.PEDESTAL_BE, PedestalBlockEntityRenderer::new);
 
         // Tooltips visible only with lens
         AspectsTooltipConfig.addVisibilityCondition((stack, player) -> AspectLensItem.hasLens(player));
@@ -61,16 +61,16 @@ public class ThaumaturgeClient implements ClientModInitializer {
 
         ClientPlayNetworking.registerGlobalReceiver(FaucetTransferVisualisation.ASPECT_TRANSFER_PAKET, FaucetTransferVisualisationHandler::receive);
 
-        BlockEntityRendererFactories.register(ModBlocks.VESSEL_BLOCK_ENTITY, VesselBlockEntityRenderer::new);
+        BlockEntityRenderers.register(ModBlocks.VESSEL_BLOCK_ENTITY, VesselBlockEntityRenderer::new);
 
         // Jar Rendering
-        BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.JAR, RenderLayer.getCutout());
-        BlockEntityRendererFactories.register(ModBlocks.JAR_BLOCK_ENTITY, JarBlockEntityRenderer::new);
+        BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.JAR, RenderType.cutout());
+        BlockEntityRenderers.register(ModBlocks.JAR_BLOCK_ENTITY, JarBlockEntityRenderer::new);
 
         // Alchemical Furnace Screen
-        HandledScreens.register(ModScreens.ALCHEMICAL_FURNACE_SCREEN_HANDLER, AlchemicalFurnaceScreen::new);
+        MenuScreens.register(ModScreens.ALCHEMICAL_FURNACE_SCREEN_HANDLER, AlchemicalFurnaceScreen::new);
 
         // Focal Manipulator Screen
-        HandledScreens.register(ModScreens.FOCAL_MANIPULATOR, FocalManipulatorScreen::new);
+        MenuScreens.register(ModScreens.FOCAL_MANIPULATOR, FocalManipulatorScreen::new);
     }
 }

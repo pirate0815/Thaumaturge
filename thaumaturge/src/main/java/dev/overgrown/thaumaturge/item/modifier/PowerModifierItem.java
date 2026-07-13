@@ -1,7 +1,7 @@
 package dev.overgrown.thaumaturge.item.modifier;
 
 public class PowerModifierItem extends ResonanceModifierItem {
-    public PowerModifierItem(Settings settings) {
+    public PowerModifierItem(Properties settings) {
         super(settings);
     }
 

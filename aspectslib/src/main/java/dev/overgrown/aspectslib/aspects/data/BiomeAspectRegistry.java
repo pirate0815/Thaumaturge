@@ -1,18 +1,17 @@
 package dev.overgrown.aspectslib.aspects.data;
 
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.util.Identifier;
-import net.minecraft.world.biome.Biome;
-
 import java.util.*;
 import java.util.stream.Stream;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.biome.Biome;
 
 public class BiomeAspectRegistry {
 
-    private static final HashMap<RegistryKey<Biome>, AspectData> keyToAspect = new HashMap<>();
-    private static final HashMap<Identifier, AspectData> idToAspect = new HashMap<>();
+    private static final HashMap<ResourceKey<Biome>, AspectData> keyToAspect = new HashMap<>();
+    private static final HashMap<ResourceLocation, AspectData> idToAspect = new HashMap<>();
 
-    public static AspectData register(RegistryKey<Biome> key, AspectData aspect) {
+    public static AspectData register(ResourceKey<Biome> key, AspectData aspect) {
         if(keyToAspect.containsKey(key)) {
             AspectData existing = keyToAspect.get(key);
             AspectData combined = existing.addAspect(aspect);
@@ -23,7 +22,7 @@ public class BiomeAspectRegistry {
         return aspect;
     }
 
-    public static AspectData register(Identifier id, AspectData aspect) {
+    public static AspectData register(ResourceLocation id, AspectData aspect) {
         if(idToAspect.containsKey(id)) {
             AspectData existing = idToAspect.get(id);
             AspectData combined = existing.addAspect(aspect);
@@ -34,19 +33,19 @@ public class BiomeAspectRegistry {
         return aspect;
     }
 
-    public static void update(RegistryKey<Biome> key, AspectData aspect) {
+    public static void update(ResourceKey<Biome> key, AspectData aspect) {
         keyToAspect.put(key, aspect);
     }
 
-    public static void update(Identifier id, AspectData aspect) {
+    public static void update(ResourceLocation id, AspectData aspect) {
         idToAspect.put(id, aspect);
     }
 
-    protected static void remove(RegistryKey<Biome> key) {
+    protected static void remove(ResourceKey<Biome> key) {
         keyToAspect.remove(key);
     }
 
-    protected static void remove(Identifier id) {
+    protected static void remove(ResourceLocation id) {
         idToAspect.remove(id);
     }
 
@@ -54,19 +53,19 @@ public class BiomeAspectRegistry {
         return keyToAspect.size() + idToAspect.size();
     }
 
-    public static Stream<RegistryKey<Biome>> biomeKeys() {
+    public static Stream<ResourceKey<Biome>> biomeKeys() {
         return keyToAspect.keySet().stream();
     }
 
-    public static Stream<Identifier> identifiers() {
+    public static Stream<ResourceLocation> identifiers() {
         return idToAspect.keySet().stream();
     }
 
-    public static Set<Map.Entry<RegistryKey<Biome>, AspectData>> biomeEntries() {
+    public static Set<Map.Entry<ResourceKey<Biome>, AspectData>> biomeEntries() {
         return keyToAspect.entrySet();
     }
 
-    public static Set<Map.Entry<Identifier, AspectData>> entries() {
+    public static Set<Map.Entry<ResourceLocation, AspectData>> entries() {
         return idToAspect.entrySet();
     }
 
@@ -77,7 +76,7 @@ public class BiomeAspectRegistry {
         return combined;
     }
 
-    public static AspectData get(RegistryKey<Biome> key) {
+    public static AspectData get(ResourceKey<Biome> key) {
         // First check direct key mappings
         AspectData keyData = keyToAspect.get(key);
         if (keyData != null && !keyData.isEmpty()) {
@@ -85,7 +84,7 @@ public class BiomeAspectRegistry {
         }
 
         // Then check identifier mappings
-        Identifier biomeId = key.getValue();
+        ResourceLocation biomeId = key.location();
         AspectData idData = idToAspect.get(biomeId);
         if (idData != null && !idData.isEmpty()) {
             return idData;
@@ -95,15 +94,15 @@ public class BiomeAspectRegistry {
     }
 
 
-    public static AspectData get(Identifier id) {
+    public static AspectData get(ResourceLocation id) {
         AspectData data = idToAspect.get(id);
         if (data != null && !data.isEmpty()) {
             return data;
         }
 
         // Also check if there's a key mapping for this identifier
-        for (Map.Entry<RegistryKey<Biome>, AspectData> entry : keyToAspect.entrySet()) {
-            if (entry.getKey().getValue().equals(id)) {
+        for (Map.Entry<ResourceKey<Biome>, AspectData> entry : keyToAspect.entrySet()) {
+            if (entry.getKey().location().equals(id)) {
                 return entry.getValue();
             }
         }
@@ -111,8 +110,8 @@ public class BiomeAspectRegistry {
         return AspectData.DEFAULT;
     }
 
-    public static RegistryKey<Biome> getKey(AspectData aspect) {
-        Optional<Map.Entry<RegistryKey<Biome>, AspectData>> entryOptional = keyToAspect.entrySet().stream()
+    public static ResourceKey<Biome> getKey(AspectData aspect) {
+        Optional<Map.Entry<ResourceKey<Biome>, AspectData>> entryOptional = keyToAspect.entrySet().stream()
                 .filter((aspectEntry) -> Objects.equals(aspectEntry.getValue(), aspect))
                 .findFirst();
         if(entryOptional.isPresent()) {
@@ -122,8 +121,8 @@ public class BiomeAspectRegistry {
         }
     }
 
-    public static Identifier getId(AspectData aspect) {
-        Optional<Map.Entry<Identifier, AspectData>> entryOptional = idToAspect.entrySet().stream()
+    public static ResourceLocation getId(AspectData aspect) {
+        Optional<Map.Entry<ResourceLocation, AspectData>> entryOptional = idToAspect.entrySet().stream()
                 .filter((aspectEntry) -> Objects.equals(aspectEntry.getValue(), aspect))
                 .findFirst();
         if(entryOptional.isPresent()) {
@@ -133,11 +132,11 @@ public class BiomeAspectRegistry {
         }
     }
 
-    public static boolean contains(RegistryKey<Biome> key) {
-        return keyToAspect.containsKey(key) || idToAspect.containsKey(key.getValue());
+    public static boolean contains(ResourceKey<Biome> key) {
+        return keyToAspect.containsKey(key) || idToAspect.containsKey(key.location());
     }
 
-    public static boolean contains(Identifier id) {
+    public static boolean contains(ResourceLocation id) {
         return idToAspect.containsKey(id);
     }
 

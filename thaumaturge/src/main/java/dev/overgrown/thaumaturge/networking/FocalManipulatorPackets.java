@@ -5,16 +5,16 @@ import dev.overgrown.thaumaturge.block.focal_manipulator.screen.FocalManipulator
 import dev.overgrown.thaumaturge.spell.focal.SpellNode;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.util.Identifier;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * C2S packets for the Focal Manipulator.
  */
 public final class FocalManipulatorPackets {
 
-    public static final Identifier CRAFT_SPELL = Thaumaturge.identifier("focal_craft");
+    public static final ResourceLocation CRAFT_SPELL = Thaumaturge.identifier("focal_craft");
 
     private FocalManipulatorPackets() {}
 
@@ -23,11 +23,11 @@ public final class FocalManipulatorPackets {
      */
     public static void registerServerReceivers() {
         ServerPlayNetworking.registerGlobalReceiver(CRAFT_SPELL, (server, player, handler, buf, responseSender) -> {
-            NbtCompound treeNbt = buf.readNbt();
-            String spellName = buf.readString(50);
+            CompoundTag treeNbt = buf.readNbt();
+            String spellName = buf.readUtf(50);
 
             server.execute(() -> {
-                if (player.currentScreenHandler instanceof FocalManipulatorScreenHandler fmHandler) {
+                if (player.containerMenu instanceof FocalManipulatorScreenHandler fmHandler) {
                     SpellNode tree = treeNbt != null ? SpellNode.fromNbt(treeNbt) : null;
                     fmHandler.handleCraftRequest(player, tree, spellName);
                 }
@@ -38,10 +38,10 @@ public final class FocalManipulatorPackets {
     /**
      * Client-side: sends a craft request to the server.
      */
-    public static PacketByteBuf writeCraftPacket(SpellNode tree, String spellName) {
-        PacketByteBuf buf = PacketByteBufs.create();
+    public static FriendlyByteBuf writeCraftPacket(SpellNode tree, String spellName) {
+        FriendlyByteBuf buf = PacketByteBufs.create();
         buf.writeNbt(tree.toNbt());
-        buf.writeString(spellName, 50);
+        buf.writeUtf(spellName, 50);
         return buf;
     }
 }

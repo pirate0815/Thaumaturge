@@ -5,16 +5,16 @@ import com.google.gson.JsonElement;
 import com.mojang.serialization.JsonOps;
 import dev.overgrown.thaumaturge.Thaumaturge;
 import net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener;
-import net.minecraft.resource.JsonDataLoader;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.profiler.Profiler;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
+import net.minecraft.util.profiling.ProfilerFiller;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-public class AspectReactionPrimitiveManager extends JsonDataLoader implements IdentifiableResourceReloadListener {
+public class AspectReactionPrimitiveManager extends SimpleJsonResourceReloadListener implements IdentifiableResourceReloadListener {
 
     private static final Gson GSON = new Gson();
     private static final List<AspectReactionPrimitive> PRIMITIVE_LIST = new ArrayList<>();
@@ -24,16 +24,16 @@ public class AspectReactionPrimitiveManager extends JsonDataLoader implements Id
     }
 
     @Override
-    public Identifier getFabricId() {
+    public ResourceLocation getFabricId() {
         return Thaumaturge.identifier("aspect_reaction_primitive");
     }
 
     @Override
-    protected void apply(Map<Identifier, JsonElement> prepared, ResourceManager manager, Profiler profiler) {
+    protected void apply(Map<ResourceLocation, JsonElement> prepared, ResourceManager manager, ProfilerFiller profiler) {
         PRIMITIVE_LIST.clear();
 
-        for (Map.Entry<Identifier, JsonElement> entry : prepared.entrySet()) {
-            Identifier id = entry.getKey();
+        for (Map.Entry<ResourceLocation, JsonElement> entry : prepared.entrySet()) {
+            ResourceLocation id = entry.getKey();
             JsonElement json = entry.getValue();
 
             AspectReactionPrimitive.CODEC.parse(JsonOps.INSTANCE, json)

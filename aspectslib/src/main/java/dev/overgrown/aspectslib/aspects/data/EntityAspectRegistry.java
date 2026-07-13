@@ -1,17 +1,16 @@
 package dev.overgrown.aspectslib.aspects.data;
 
-import net.minecraft.util.Identifier;
-
 import java.util.*;
+import net.minecraft.resources.ResourceLocation;
 
 public class EntityAspectRegistry {
-    private static final Map<Identifier, AspectData> ID_TO_ASPECT = new HashMap<>();
+    private static final Map<ResourceLocation, AspectData> ID_TO_ASPECT = new HashMap<>();
 
-    public static void register(Identifier entityId, AspectData data) {
+    public static void register(ResourceLocation entityId, AspectData data) {
         ID_TO_ASPECT.put(entityId, data);
     }
 
-    public static AspectData get(Identifier entityId) {
+    public static AspectData get(ResourceLocation entityId) {
         return ID_TO_ASPECT.getOrDefault(entityId, AspectData.DEFAULT);
     }
 

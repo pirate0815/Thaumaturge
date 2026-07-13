@@ -142,15 +142,15 @@ public final class AetherSightData {
     }
 
     /** NBT persistence */
-    public net.minecraft.nbt.NbtCompound toNbt() {
-        net.minecraft.nbt.NbtCompound nbt = new net.minecraft.nbt.NbtCompound();
+    public net.minecraft.nbt.CompoundTag toNbt() {
+        net.minecraft.nbt.CompoundTag nbt = new net.minecraft.nbt.CompoundTag();
         nbt.putInt ("AetherSightStage", stage);
         nbt.putLong("AetherSightPractice", practiceTicksAccumulated);
         nbt.putFloat("AetherSightFatigue", cognitiveFatigue);
         return nbt;
     }
 
-    public static AetherSightData fromNbt(net.minecraft.nbt.NbtCompound nbt) {
+    public static AetherSightData fromNbt(net.minecraft.nbt.CompoundTag nbt) {
         AetherSightData d = new AetherSightData();
         if (nbt.contains("AetherSightStage")) d.stage = nbt.getInt("AetherSightStage");
         if (nbt.contains("AetherSightPractice")) d.practiceTicksAccumulated = nbt.getLong("AetherSightPractice");

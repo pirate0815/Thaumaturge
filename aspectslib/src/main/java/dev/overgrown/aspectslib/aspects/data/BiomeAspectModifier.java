@@ -2,20 +2,20 @@ package dev.overgrown.aspectslib.aspects.data;
 
 import dev.overgrown.aspectslib.AspectsLib;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
-import net.minecraft.util.Identifier;
 import java.util.HashMap;
 import java.util.Map;
+import net.minecraft.resources.ResourceLocation;
 
 public class BiomeAspectModifier {
-    private static final Map<Identifier, AspectData> biomeModifications = new HashMap<>();
+    private static final Map<ResourceLocation, AspectData> biomeModifications = new HashMap<>();
 
-    public static void addBiomeModification(Identifier biomeId, Identifier aspectId, int amount) {
+    public static void addBiomeModification(ResourceLocation biomeId, ResourceLocation aspectId, int amount) {
         if (amount == 0) {
             return;
         }
 
         AspectData current = biomeModifications.get(biomeId);
-        Object2IntOpenHashMap<Identifier> updatedMap = current != null
+        Object2IntOpenHashMap<ResourceLocation> updatedMap = current != null
                 ? new Object2IntOpenHashMap<>(current.getMap())
                 : new Object2IntOpenHashMap<>();
 
@@ -33,13 +33,13 @@ public class BiomeAspectModifier {
         }
     }
 
-    public static void drainAllAspects(Identifier biomeId, int amount) {
+    public static void drainAllAspects(ResourceLocation biomeId, int amount) {
         // Get current biome aspects from registry
         AspectData currentBiomeAspects = BiomeAspectRegistry.get(biomeId);
         if (!currentBiomeAspects.isEmpty()) {
             AspectData.Builder builder = new AspectData.Builder(currentBiomeAspects);
             // Reduce all aspects by specified amount
-            for (Identifier aspectId : currentBiomeAspects.getAspectIds()) {
+            for (ResourceLocation aspectId : currentBiomeAspects.getAspectIds()) {
                 int currentAmount = currentBiomeAspects.getLevel(aspectId);
                 if (currentAmount > 0) {
                     builder.set(aspectId, Math.max(0, currentAmount - amount));
@@ -50,11 +50,11 @@ public class BiomeAspectModifier {
         }
     }
 
-    public static AspectData getModifiedBiomeAspects(Identifier biomeId, AspectData original) {
+    public static AspectData getModifiedBiomeAspects(ResourceLocation biomeId, AspectData original) {
         AspectData modification = biomeModifications.get(biomeId);
         if (modification != null && !modification.isEmpty()) {
             AspectData.Builder builder = new AspectData.Builder(original);
-            for (Identifier aspectId : modification.getAspectIds()) {
+            for (ResourceLocation aspectId : modification.getAspectIds()) {
                 builder.add(aspectId, modification.getLevel(aspectId));
             }
             return builder.build();
@@ -67,7 +67,7 @@ public class BiomeAspectModifier {
     }
 
     // Helper method to get combined aspects (original + modifications)
-    public static AspectData getCombinedBiomeAspects(Identifier biomeId) {
+    public static AspectData getCombinedBiomeAspects(ResourceLocation biomeId) {
         // Get the ORIGINAL biome aspects from the registry first
         AspectData original = BiomeAspectRegistry.get(biomeId);
 
@@ -81,7 +81,7 @@ public class BiomeAspectModifier {
 
         // Otherwise, combine them
         AspectData.Builder builder = new AspectData.Builder(original);
-        for (Identifier aspectId : modification.getAspectIds()) {
+        for (ResourceLocation aspectId : modification.getAspectIds()) {
             int modAmount = modification.getLevel(aspectId);
             if (modAmount != 0) {
                 builder.add(aspectId, modAmount);
@@ -96,15 +96,15 @@ public class BiomeAspectModifier {
      * This makes sure modifications persist across reloads
      */
     public static void applyModificationsToRegistry() {
-        for (Map.Entry<Identifier, AspectData> entry : biomeModifications.entrySet()) {
-            Identifier biomeId = entry.getKey();
+        for (Map.Entry<ResourceLocation, AspectData> entry : biomeModifications.entrySet()) {
+            ResourceLocation biomeId = entry.getKey();
             AspectData modification = entry.getValue();
 
             // Get the original aspects and apply modifications
             AspectData original = BiomeAspectRegistry.get(biomeId);
             AspectData.Builder builder = new AspectData.Builder(original);
 
-            for (Identifier aspectId : modification.getAspectIds()) {
+            for (ResourceLocation aspectId : modification.getAspectIds()) {
                 int modAmount = modification.getLevel(aspectId);
                 if (modAmount != 0) {
                     builder.add(aspectId, modAmount);

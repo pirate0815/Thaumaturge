@@ -5,7 +5,7 @@ import dev.overgrown.aspectslib.spell.SpellContext;
 import dev.overgrown.aspectslib.spell.SpellShape;
 import dev.overgrown.aspectslib.spell.cost.SpellCostParams;
 import dev.overgrown.aspectslib.spell.notation.TerminationCondition;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Lightweight {@link Spell} adapter that wraps a {@link GauntletSpellEffect}
@@ -26,7 +26,7 @@ public final class GauntletSpellAdapter extends Spell {
     }
 
     @Override
-    public Identifier getId() {
+    public ResourceLocation getId() {
         return effect.getAspectId();
     }
 

@@ -1,11 +1,10 @@
 package dev.overgrown.aspectslib.spell.math;
 
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Static utility class providing the mathematical operations commonly needed
@@ -30,19 +29,19 @@ public final class SpellMath {
      * <pre>result = clamp(base * potency, min, max)</pre>
      */
     public static float scale(float base, float potency, float min, float max) {
-        return MathHelper.clamp(base * potency, min, max);
+        return Mth.clamp(base * potency, min, max);
     }
 
     /** Integer variant of {@link #scale}. */
     public static int scaleInt(float base, float potency, int min, int max) {
-        return MathHelper.clamp(Math.round(base * potency), min, max);
+        return Mth.clamp(Math.round(base * potency), min, max);
     }
 
     /**
      * Linear interpolation between {@code a} and {@code b} by {@code t ∈ [0,1]}.
      */
     public static float lerp(float a, float b, float t) {
-        return a + (b - a) * MathHelper.clamp(t, 0, 1);
+        return a + (b - a) * Mth.clamp(t, 0, 1);
     }
 
     // Falloff
@@ -51,7 +50,7 @@ public final class SpellMath {
      */
     public static float linearFalloff(double distance, double maxRange) {
         if (maxRange <= 0) return 0;
-        return (float) MathHelper.clamp(1.0 - (distance / maxRange), 0, 1);
+        return (float) Mth.clamp(1.0 - (distance / maxRange), 0, 1);
     }
 
     /**
@@ -76,7 +75,7 @@ public final class SpellMath {
      * Applies a falloff multiplier to {@code baseValue} based on the entity's
      * distance from the spell origin.
      */
-    public static float applyFalloff(float baseValue, Vec3d origin, Vec3d entityPos,
+    public static float applyFalloff(float baseValue, Vec3 origin, Vec3 entityPos,
                                      double maxRange, FalloffType falloff) {
         double dist = origin.distanceTo(entityPos);
         float factor = switch (falloff) {
@@ -125,12 +124,12 @@ public final class SpellMath {
      * Generates {@code count} evenly-spaced positions on a horizontal ring of
      * {@code radius} centred at {@code origin}.
      */
-    public static List<Vec3d> ringPositions(Vec3d origin, double radius, int count) {
-        List<Vec3d> positions = new ArrayList<>(count);
+    public static List<Vec3> ringPositions(Vec3 origin, double radius, int count) {
+        List<Vec3> positions = new ArrayList<>(count);
         double step = (2 * Math.PI) / count;
         for (int i = 0; i < count; i++) {
             double angle = i * step;
-            positions.add(new Vec3d(
+            positions.add(new Vec3(
                     origin.x + radius * Math.cos(angle),
                     origin.y,
                     origin.z + radius * Math.sin(angle)
@@ -150,7 +149,7 @@ public final class SpellMath {
             for (int dy = -radius; dy <= radius; dy++) {
                 for (int dz = -radius; dz <= radius; dz++) {
                     if (dx * dx + dy * dy + dz * dz <= r2) {
-                        positions.add(centre.add(dx, dy, dz));
+                        positions.add(centre.offset(dx, dy, dz));
                     }
                 }
             }
@@ -163,22 +162,22 @@ public final class SpellMath {
      * an {@code apex}, a normalised {@code axis}, a half-angle {@code halfAngleDeg},
      * and a {@code length}.
      */
-    public static boolean isInCone(Vec3d point, Vec3d apex, Vec3d axis,
+    public static boolean isInCone(Vec3 point, Vec3 apex, Vec3 axis,
                                    float halfAngleDeg, float length) {
-        Vec3d toPoint = point.subtract(apex);
+        Vec3 toPoint = point.subtract(apex);
         double dist = toPoint.length();
         if (dist > length) return false;
         if (dist < 1e-6) return true;
         double cosHalf = Math.cos(Math.toRadians(halfAngleDeg));
-        return toPoint.normalize().dotProduct(axis.normalize()) >= cosHalf;
+        return toPoint.normalize().dot(axis.normalize()) >= cosHalf;
     }
 
     /**
      * Computes the reflection of vector {@code d} off a surface with normal
      * {@code n}.  Both inputs should be normalized.
      */
-    public static Vec3d reflect(Vec3d d, Vec3d n) {
-        return d.subtract(n.multiply(2.0 * d.dotProduct(n)));
+    public static Vec3 reflect(Vec3 d, Vec3 n) {
+        return d.subtract(n.scale(2.0 * d.dot(n)));
     }
 
     // Aether Cost Helpers
@@ -199,7 +198,7 @@ public final class SpellMath {
      * (i.e. the roll is below the stability threshold).
      */
     public static boolean stabilityCheck(float stability, float randomValue) {
-        return randomValue <= MathHelper.clamp(stability, 0, 1);
+        return randomValue <= Mth.clamp(stability, 0, 1);
     }
 
     // Entropy (chaos) helpers

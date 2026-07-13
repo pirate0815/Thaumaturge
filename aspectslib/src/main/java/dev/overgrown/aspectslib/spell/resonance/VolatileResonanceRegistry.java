@@ -1,9 +1,8 @@
 package dev.overgrown.aspectslib.spell.resonance;
 
 import dev.overgrown.aspectslib.AspectsLib;
-import net.minecraft.util.Identifier;
-
 import java.util.*;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Global registry for all {@link VolatileResonancePair}s.
@@ -71,7 +70,7 @@ public final class VolatileResonanceRegistry {
 
     private VolatileResonanceRegistry() {}
 
-    private static Identifier id(String path) {
+    private static ResourceLocation id(String path) {
         return AspectsLib.identifier(path);
     }
 
@@ -89,7 +88,7 @@ public final class VolatileResonanceRegistry {
      * Returns the {@link VolatileResonancePair} for the given two Aspects, or
      * {@link Optional#empty()} if none is registered.
      */
-    public static Optional<VolatileResonancePair> get(Identifier a, Identifier b) {
+    public static Optional<VolatileResonancePair> get(ResourceLocation a, ResourceLocation b) {
         for (VolatileResonancePair p : PAIRS) {
             if (p.matches(a, b)) return Optional.of(p);
         }
@@ -99,7 +98,7 @@ public final class VolatileResonanceRegistry {
     /**
      * Returns {@code true} if the two Aspects form a registered Volatile pair.
      */
-    public static boolean isVolatile(Identifier a, Identifier b) {
+    public static boolean isVolatile(ResourceLocation a, ResourceLocation b) {
         return get(a, b).isPresent();
     }
 
@@ -110,8 +109,8 @@ public final class VolatileResonanceRegistry {
      * @param aspectIds the full set of Aspects in the spell or local environment
      * @return list of all Volatile pairs who's both members appear in the set
      */
-    public static List<VolatileResonancePair> detectPairs(Collection<Identifier> aspectIds) {
-        List<Identifier> ids = new ArrayList<>(aspectIds);
+    public static List<VolatileResonancePair> detectPairs(Collection<ResourceLocation> aspectIds) {
+        List<ResourceLocation> ids = new ArrayList<>(aspectIds);
         List<VolatileResonancePair> found = new ArrayList<>();
 
         for (int i = 0; i < ids.size(); i++) {
@@ -170,5 +169,5 @@ public final class VolatileResonanceRegistry {
     /**
      * Result of a Volatile byproduct stored in {@link dev.overgrown.aspectslib.spell.SpellContext}.
      */
-    public record ByproductResult(Identifier aspectId, int intensity) {}
+    public record ByproductResult(ResourceLocation aspectId, int intensity) {}
 }

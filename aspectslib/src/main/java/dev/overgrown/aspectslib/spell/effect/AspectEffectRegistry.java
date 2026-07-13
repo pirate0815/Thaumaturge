@@ -1,12 +1,11 @@
 package dev.overgrown.aspectslib.spell.effect;
 
 import dev.overgrown.aspectslib.AspectsLib;
-import net.minecraft.util.Identifier;
-
 import java.util.*;
+import net.minecraft.resources.ResourceLocation;
 
 /**
- * Global registry mapping Aspect {@link Identifier}s to their {@link AspectEffect}
+ * Global registry mapping Aspect {@link ResourceLocation}s to their {@link AspectEffect}
  * implementations.
  *
  * <p>This registry lives in AspectsLib so that any mod can register effects and
@@ -23,7 +22,7 @@ import java.util.*;
  */
 public final class AspectEffectRegistry {
 
-    private static final Map<Identifier, AspectEffect> REGISTRY = new LinkedHashMap<>();
+    private static final Map<ResourceLocation, AspectEffect> REGISTRY = new LinkedHashMap<>();
 
     private AspectEffectRegistry() {}
 
@@ -31,11 +30,11 @@ public final class AspectEffectRegistry {
     // Registration                                                       //
     // ------------------------------------------------------------------ //
     /**
-     * Associates an aspect {@link Identifier} with its {@link AspectEffect}.
+     * Associates an aspect {@link ResourceLocation} with its {@link AspectEffect}.
      *
      * @throws IllegalArgumentException if {@code aspectId} is already registered
      */
-    public static void register(Identifier aspectId, AspectEffect effect) {
+    public static void register(ResourceLocation aspectId, AspectEffect effect) {
         Objects.requireNonNull(aspectId, "aspectId must not be null");
         Objects.requireNonNull(effect,   "effect must not be null");
         if (REGISTRY.containsKey(aspectId)) {
@@ -49,17 +48,17 @@ public final class AspectEffectRegistry {
     // Lookup                                                             //
     // ------------------------------------------------------------------ //
     /** Returns the effect for {@code aspectId}, or {@code null} if none is registered. */
-    public static AspectEffect get(Identifier aspectId) {
+    public static AspectEffect get(ResourceLocation aspectId) {
         return REGISTRY.get(aspectId);
     }
 
     /** Returns {@code true} if an effect is registered for the given aspect. */
-    public static boolean has(Identifier aspectId) {
+    public static boolean has(ResourceLocation aspectId) {
         return REGISTRY.containsKey(aspectId);
     }
 
     /** Returns an unmodifiable view of all registered aspect IDs. */
-    public static Set<Identifier> ids() {
+    public static Set<ResourceLocation> ids() {
         return Collections.unmodifiableSet(REGISTRY.keySet());
     }
 

@@ -1,12 +1,11 @@
 package dev.overgrown.aspectslib.spell;
 
 import dev.overgrown.aspectslib.AspectsLib;
-import net.minecraft.util.Identifier;
-
 import java.util.*;
+import net.minecraft.resources.ResourceLocation;
 
 /**
- * Global registry that maps {@link Identifier} keys to {@link Spell} instances.
+ * Global registry that maps {@link ResourceLocation} keys to {@link Spell} instances.
  *
  * <h3>Registration (mod init, before first cast)</h3>
  * <pre>{@code
@@ -22,7 +21,7 @@ import java.util.*;
  */
 public final class SpellRegistry {
 
-    private static final Map<Identifier, Spell> REGISTRY = new LinkedHashMap<>();
+    private static final Map<ResourceLocation, Spell> REGISTRY = new LinkedHashMap<>();
 
     private SpellRegistry() {}
 
@@ -34,7 +33,7 @@ public final class SpellRegistry {
      * @throws IllegalArgumentException if {@code id} does not match {@code spell.getId()},
      *                                  or if the id is already registered
      */
-    public static void register(Identifier id, Spell spell) {
+    public static void register(ResourceLocation id, Spell spell) {
         Objects.requireNonNull(id,    "Spell id must not be null");
         Objects.requireNonNull(spell, "Spell must not be null");
         if (!id.equals(spell.getId())) {
@@ -59,12 +58,12 @@ public final class SpellRegistry {
 
     // Queries
     /** Returns the spell for the given id, or empty if not found. */
-    public static Optional<Spell> get(Identifier id) {
+    public static Optional<Spell> get(ResourceLocation id) {
         return Optional.ofNullable(REGISTRY.get(id));
     }
 
     /** Returns {@code true} if a spell with the given id is registered. */
-    public static boolean contains(Identifier id) {
+    public static boolean contains(ResourceLocation id) {
         return REGISTRY.containsKey(id);
     }
 
@@ -77,7 +76,7 @@ public final class SpellRegistry {
     }
 
     /** Returns an unmodifiable view of all registered spell ids. */
-    public static Set<Identifier> ids() {
+    public static Set<ResourceLocation> ids() {
         return Collections.unmodifiableSet(REGISTRY.keySet());
     }
 

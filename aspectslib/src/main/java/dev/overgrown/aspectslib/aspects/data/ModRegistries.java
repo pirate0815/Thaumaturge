@@ -1,9 +1,8 @@
 package dev.overgrown.aspectslib.aspects.data;
 
-import net.minecraft.util.Identifier;
-
 import java.util.HashMap;
 import java.util.Map;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Central registry for mod data.
@@ -20,5 +19,5 @@ import java.util.Map;
  * </p>
  */
 public class ModRegistries {
-    public static final Map<Identifier, Aspect> ASPECTS = new HashMap<>();
+    public static final Map<ResourceLocation, Aspect> ASPECTS = new HashMap<>();
 }

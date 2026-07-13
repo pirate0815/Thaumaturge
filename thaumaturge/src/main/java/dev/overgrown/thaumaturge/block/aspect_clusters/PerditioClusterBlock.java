@@ -1,51 +1,51 @@
 package dev.overgrown.thaumaturge.block.aspect_clusters;
 
-import net.minecraft.block.BlockState;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.particle.DefaultParticleType;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 public class PerditioClusterBlock extends AspectClusterBlock {
-    public PerditioClusterBlock(Settings settings) {
+    public PerditioClusterBlock(Properties settings) {
         super(settings);
     }
 
     @Override
-    protected DefaultParticleType getParticleType() {
+    protected SimpleParticleType getParticleType() {
         return ParticleTypes.SMOKE;
     }
 
     @Override
-    protected void triggerBreakEffect(World world, BlockPos pos, BlockState state, PlayerEntity player) {
+    protected void triggerBreakEffect(Level world, BlockPos pos, BlockState state, Player player) {
         // Damage nearby tools and armor, and cause random block decay
-        world.getOtherEntities(null, new Box(pos.add(-10, -10, -10), pos.add(10, 10, 10))).forEach(entity -> {
-            if (entity.squaredDistanceTo(Vec3d.ofCenter(pos)) <= 36.0) { // 6 block radius
-                if (entity instanceof net.minecraft.entity.LivingEntity livingEntity) {
-                    livingEntity.getArmorItems().forEach(stack -> {
+        world.getEntities(null, new AABB(pos.offset(-10, -10, -10), pos.offset(10, 10, 10))).forEach(entity -> {
+            if (entity.distanceToSqr(Vec3.atCenterOf(pos)) <= 36.0) { // 6 block radius
+                if (entity instanceof net.minecraft.world.entity.LivingEntity livingEntity) {
+                    livingEntity.getArmorSlots().forEach(stack -> {
                         if (!stack.isDamaged() && world.random.nextFloat() < 0.3f) {
-                            stack.setDamage(1);
+                            stack.setDamageValue(1);
                         } else if (stack.isDamaged() && world.random.nextFloat() < 0.5f) {
-                            stack.setDamage(stack.getDamage() + 1);
+                            stack.setDamageValue(stack.getDamageValue() + 1);
                         }
                     });
 
                     if (world.random.nextFloat() < 0.4f) {
-                        livingEntity.getMainHandStack().damage(1, livingEntity, e -> {});
+                        livingEntity.getMainHandItem().hurtAndBreak(1, livingEntity, e -> {});
                     }
                 }
             }
         });
 
         // Randomly damage blocks
-        BlockPos.iterateOutwards(pos, 4, 4, 4).forEach(blockPos -> {
+        BlockPos.withinManhattan(pos, 4, 4, 4).forEach(blockPos -> {
             if (world.random.nextFloat() < 0.1f &&
                     !world.getBlockState(blockPos).isAir() &&
-                    world.getBlockState(blockPos).getHardness(world, blockPos) >= 0) {
-                world.breakBlock(blockPos, true);
+                    world.getBlockState(blockPos).getDestroySpeed(world, blockPos) >= 0) {
+                world.destroyBlock(blockPos, true);
             }
         });
     }

@@ -13,10 +13,10 @@ import dev.overgrown.aspectslib.spell.modifier.SpellModifier;
 import dev.overgrown.aspectslib.spell.notation.NotationFormula;
 import dev.overgrown.aspectslib.spell.notation.TerminationCondition;
 import dev.overgrown.aspectslib.spell.unraveling.UnravelingTracker;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Abstract base class for every spell in AspectsLib.
@@ -91,7 +91,7 @@ public abstract class Spell {
     }
 
     /** Unique registry identifier, e.g. {@code AspectsLib.identifier("firebolt")}. */
-    public abstract Identifier getId();
+    public abstract ResourceLocation getId();
 
     /**
      * Runs the spell's effect. Called after all law checks and Aether draws.
@@ -208,7 +208,7 @@ public abstract class Spell {
         // ── Step 5: Stability / misfire check ────────────────────────────────
         double stability = ctx.getMetadata().getStability();
         if (stability < 1.0 && ctx.getWorld().random.nextDouble() > stability) {
-            notifyCaster(ctx, Text.translatable("spell.aspectslib.fail.misfire").getString());
+            notifyCaster(ctx, Component.translatable("spell.aspectslib.fail.misfire").getString());
             onMisfire(ctx);
             return false;
         }
@@ -219,7 +219,7 @@ public abstract class Spell {
         // ── Step 7: Consume Aether (ambient + personal split) ─────────────────
         boolean aetherConsumed = consumeAether(ctx, computedCost);
         if (!aetherConsumed) {
-            notifyCaster(ctx, Text.translatable("spell.aspectslib.fail.no_aether").getString());
+            notifyCaster(ctx, Component.translatable("spell.aspectslib.fail.no_aether").getString());
             return false;
         }
 
@@ -269,7 +269,7 @@ public abstract class Spell {
     private boolean consumeAether(SpellContext ctx, double totalCost) {
         if (totalCost <= 0) return true;
 
-        BlockPos origin   = BlockPos.ofFloored(ctx.getCastOrigin());
+        BlockPos origin   = BlockPos.containing(ctx.getCastOrigin());
 
         // Compute ambient fraction from chunk density
         double ambientFraction = computeAmbientFraction(ctx);
@@ -309,9 +309,9 @@ public abstract class Spell {
     }
 
     private double computeAmbientFraction(SpellContext ctx) {
-        BlockPos origin = BlockPos.ofFloored(ctx.getCastOrigin());
+        BlockPos origin = BlockPos.containing(ctx.getCastOrigin());
         var chunkData = dev.overgrown.aspectslib.aether.AetherManager
-                .getAetherData(ctx.getWorld(), new net.minecraft.util.math.ChunkPos(origin));
+                .getAetherData(ctx.getWorld(), new net.minecraft.world.level.ChunkPos(origin));
         double totalCurrent = 0, totalMax = 0;
         for (var id : chunkData.getAspectIds()) {
             totalCurrent += chunkData.getCurrentAether(id);
@@ -349,8 +349,8 @@ public abstract class Spell {
     }
 
     private static void notifyCaster(SpellContext ctx, String message) {
-        if (ctx.getCaster() instanceof ServerPlayerEntity player) {
-            player.sendMessage(Text.literal(message), true);
+        if (ctx.getCaster() instanceof ServerPlayer player) {
+            player.displayClientMessage(Component.literal(message), true);
         }
     }
 

@@ -1,15 +1,14 @@
 package dev.overgrown.aspectslib.aspects.data;
 
-import net.minecraft.util.Identifier;
-
 import java.util.*;
 import java.util.stream.Stream;
+import net.minecraft.resources.ResourceLocation;
 
 public class BlockAspectRegistry {
 
-    private static final HashMap<Identifier, AspectData> idToAspect = new HashMap<>();
+    private static final HashMap<ResourceLocation, AspectData> idToAspect = new HashMap<>();
 
-    public static AspectData register(Identifier id, AspectData aspect) {
+    public static AspectData register(ResourceLocation id, AspectData aspect) {
         if(idToAspect.containsKey(id)) {
             AspectData existing = idToAspect.get(id);
             existing.addAspect(aspect);
@@ -19,7 +18,7 @@ public class BlockAspectRegistry {
         return aspect;
     }
 
-    public static void update(Identifier id, AspectData aspect) {
+    public static void update(ResourceLocation id, AspectData aspect) {
         if(idToAspect.containsKey(id)) {
             AspectData old = idToAspect.get(id);
             idToAspect.remove(id);
@@ -27,7 +26,7 @@ public class BlockAspectRegistry {
         register(id, aspect);
     }
 
-    protected static void remove(Identifier id) {
+    protected static void remove(ResourceLocation id) {
         idToAspect.remove(id);
     }
 
@@ -35,11 +34,11 @@ public class BlockAspectRegistry {
         return idToAspect.size();
     }
 
-    public static Stream<Identifier> identifiers() {
+    public static Stream<ResourceLocation> identifiers() {
         return idToAspect.keySet().stream();
     }
 
-    public static Set<Map.Entry<Identifier, AspectData>> entries() {
+    public static Set<Map.Entry<ResourceLocation, AspectData>> entries() {
         return idToAspect.entrySet();
     }
 
@@ -47,7 +46,7 @@ public class BlockAspectRegistry {
         return idToAspect.values().stream().toList();
     }
 
-    public static AspectData get(Identifier id) {
+    public static AspectData get(ResourceLocation id) {
         AspectData blockData = idToAspect.get(id);
         if (blockData != null) {
             return blockData;
@@ -61,8 +60,8 @@ public class BlockAspectRegistry {
         return AspectData.DEFAULT;
     }
 
-    public static Identifier getId(AspectData aspect) {
-        Optional<Map.Entry<Identifier, AspectData>> entryOptional = idToAspect.entrySet().stream()
+    public static ResourceLocation getId(AspectData aspect) {
+        Optional<Map.Entry<ResourceLocation, AspectData>> entryOptional = idToAspect.entrySet().stream()
                 .filter((aspectEntry) -> Objects.equals(aspectEntry.getValue(), aspect))
                 .findFirst();
         if(entryOptional.isPresent()) {
@@ -72,7 +71,7 @@ public class BlockAspectRegistry {
         }
     }
 
-    public static boolean contains(Identifier id) {
+    public static boolean contains(ResourceLocation id) {
         return idToAspect.containsKey(id);
     }
 

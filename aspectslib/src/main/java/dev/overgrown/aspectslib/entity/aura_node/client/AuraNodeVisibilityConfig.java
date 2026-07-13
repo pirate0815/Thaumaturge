@@ -1,17 +1,17 @@
 package dev.overgrown.aspectslib.entity.aura_node.client;
 
-import net.minecraft.entity.player.PlayerEntity;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiPredicate;
+import net.minecraft.world.entity.player.Player;
 
 public class AuraNodeVisibilityConfig {
-    private static final List<BiPredicate<PlayerEntity, Boolean>> visibilityConditions = new ArrayList<>();
+    private static final List<BiPredicate<Player, Boolean>> visibilityConditions = new ArrayList<>();
     private static boolean alwaysShow = false;
 
-    public static void addVisibilityCondition(BiPredicate<PlayerEntity, Boolean> condition) {
+    public static void addVisibilityCondition(BiPredicate<Player, Boolean> condition) {
         visibilityConditions.add(condition);
     }
 
@@ -19,7 +19,7 @@ public class AuraNodeVisibilityConfig {
         AuraNodeVisibilityConfig.alwaysShow = alwaysShow;
     }
 
-    public static boolean shouldShowNode(@Nullable PlayerEntity player, boolean hasAspects) {
+    public static boolean shouldShowNode(@Nullable Player player, boolean hasAspects) {
         if (player == null) return false;
 
         // If alwaysShow is true, show regardless of conditions

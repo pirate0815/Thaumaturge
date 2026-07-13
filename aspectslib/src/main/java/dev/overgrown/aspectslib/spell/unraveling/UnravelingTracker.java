@@ -3,17 +3,13 @@ package dev.overgrown.aspectslib.spell.unraveling;
 import dev.overgrown.aspectslib.AspectsLib;
 import dev.overgrown.aspectslib.spell.aether.PersonalAetherPool;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.data.DataTracker;
-import net.minecraft.entity.data.TrackedData;
-import net.minecraft.entity.data.TrackedDataHandlerRegistry;
-import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.text.Text;
-import net.minecraft.server.network.ServerPlayerEntity;
-
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.Map;
@@ -62,17 +58,17 @@ public final class UnravelingTracker {
     }
 
     private static void onTick(MinecraftServer server) {
-        long tick = server.getOverworld().getTime();
+        long tick = server.overworld().getGameTime();
         if (tick % TICK_INTERVAL != 0) return;
 
-        for (ServerWorld world : server.getWorlds()) {
+        for (ServerLevel world : server.getAllLevels()) {
             // world.iterateEntities() returns Iterable<Entity> in 1.20.1.
-            for (Entity rawEntity : world.iterateEntities()) {
+            for (Entity rawEntity : world.getAllEntities()) {
                 if (!(rawEntity instanceof LivingEntity entity)) continue;
                 if (!(entity instanceof PersonalAetherPool pool)) continue;
 
                 PersonalAetherPool.PoolState state = pool.aspectslib$getPoolState();
-                UUID uuid = entity.getUuid();
+                UUID uuid = entity.getUUID();
                 float stress = STRESS_MAP.getOrDefault(uuid, 0f);
 
                 switch (state) {
@@ -88,9 +84,9 @@ public final class UnravelingTracker {
                     UnravelingConsequences.apply(entity, current, stress);
 
                     // Warn players of their stage
-                    if (entity instanceof ServerPlayerEntity player && tick % 200 == 0) {
-                        player.sendMessage(
-                                Text.translatable("aspectslib.unraveling." + current.name().toLowerCase()),
+                    if (entity instanceof ServerPlayer player && tick % 200 == 0) {
+                        player.displayClientMessage(
+                                Component.translatable("aspectslib.unraveling." + current.name().toLowerCase()),
                                 true
                         );
                     }
@@ -107,7 +103,7 @@ public final class UnravelingTracker {
      * @param overdrawFraction how far below 0 the pool went (positive value; e.g. 0.05 = drew 5% of max beyond empty)
      */
     public static void recordOverdraw(LivingEntity entity, float overdrawFraction) {
-        UUID uuid = entity.getUuid();
+        UUID uuid = entity.getUUID();
         float current = STRESS_MAP.getOrDefault(uuid, 0f);
         float increase = Math.max(0f, overdrawFraction) * OVERDRAW_STRESS_FACTOR;
         STRESS_MAP.put(uuid, Math.min(1f, current + increase));
@@ -120,7 +116,7 @@ public final class UnravelingTracker {
      * 1.0 = maximum).
      */
     public static float getStress(LivingEntity entity) {
-        return STRESS_MAP.getOrDefault(entity.getUuid(), 0f);
+        return STRESS_MAP.getOrDefault(entity.getUUID(), 0f);
     }
 
     /** Returns the current {@link UnravelingStage} for an entity. */
@@ -133,17 +129,17 @@ public final class UnravelingTracker {
      * purification ritual performed by another practitioner).
      */
     public static void clearStress(LivingEntity entity) {
-        STRESS_MAP.remove(entity.getUuid());
+        STRESS_MAP.remove(entity.getUUID());
     }
 
-    public static void writeNbt(LivingEntity entity, NbtCompound nbt) {
-        float stress = STRESS_MAP.getOrDefault(entity.getUuid(), 0f);
+    public static void writeNbt(LivingEntity entity, CompoundTag nbt) {
+        float stress = STRESS_MAP.getOrDefault(entity.getUUID(), 0f);
         if (stress > 0f) nbt.putFloat("AspectLibUnravelingStress", stress);
     }
 
-    public static void readNbt(LivingEntity entity, NbtCompound nbt) {
+    public static void readNbt(LivingEntity entity, CompoundTag nbt) {
         if (nbt.contains("AspectLibUnravelingStress")) {
-            STRESS_MAP.put(entity.getUuid(), nbt.getFloat("AspectLibUnravelingStress"));
+            STRESS_MAP.put(entity.getUUID(), nbt.getFloat("AspectLibUnravelingStress"));
         }
     }
 }

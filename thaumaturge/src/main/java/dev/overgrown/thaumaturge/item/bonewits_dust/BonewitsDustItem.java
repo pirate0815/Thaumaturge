@@ -2,55 +2,55 @@ package dev.overgrown.thaumaturge.item.bonewits_dust;
 
 import dev.overgrown.thaumaturge.registry.ModBlocks;
 import dev.overgrown.thaumaturge.registry.ModItems;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.ItemUsageContext;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 
 public class BonewitsDustItem extends Item {
-    public BonewitsDustItem(Settings settings) {
+    public BonewitsDustItem(Properties settings) {
         super(settings);
     }
 
     @Override
-    public ActionResult useOnBlock(ItemUsageContext context) {
-        World world = context.getWorld();
-        BlockPos pos = context.getBlockPos();
+    public InteractionResult useOn(UseOnContext context) {
+        Level world = context.getLevel();
+        BlockPos pos = context.getClickedPos();
         BlockState state = world.getBlockState(pos);
-        ItemStack stack = context.getStack();
+        ItemStack stack = context.getItemInHand();
 
         // Check if we're transforming a bookshelf
-        if (state.isOf(Blocks.BOOKSHELF)) {
-            if (!world.isClient) {
+        if (state.is(Blocks.BOOKSHELF)) {
+            if (!world.isClientSide) {
                 // Replace with air and drop Apophenia item
-                world.breakBlock(pos, false);
+                world.destroyBlock(pos, false);
                 ItemEntity itemEntity = new ItemEntity(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
                         new ItemStack(ModItems.APOPHENIA));
-                world.spawnEntity(itemEntity);
+                world.addFreshEntity(itemEntity);
 
                 // Consume one dust
-                stack.decrement(1);
+                stack.shrink(1);
             }
-            return ActionResult.SUCCESS;
+            return InteractionResult.SUCCESS;
         }
 
         // Check if we're transforming a cauldron
-        if (state.isOf(Blocks.CAULDRON)) {
-            if (!world.isClient) {
+        if (state.is(Blocks.CAULDRON)) {
+            if (!world.isClientSide) {
                 // Replace with Vessel block
-                world.setBlockState(pos, ModBlocks.VESSEL.getDefaultState());
+                world.setBlockAndUpdate(pos, ModBlocks.VESSEL.defaultBlockState());
 
                 // Consume one dust
-                stack.decrement(1);
+                stack.shrink(1);
             }
-            return ActionResult.SUCCESS;
+            return InteractionResult.SUCCESS;
         }
 
-        return ActionResult.PASS;
+        return InteractionResult.PASS;
     }
 }

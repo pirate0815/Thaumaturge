@@ -2,12 +2,10 @@ package dev.overgrown.aspectslib.spell;
 
 import dev.overgrown.aspectslib.resonance.Resonance;
 import dev.overgrown.aspectslib.resonance.ResonanceManager;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.world.World;
-
 import java.util.*;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 
 /**
  * {@code EnvironmentalResonance} encapsulates the dynamic interaction between
@@ -32,8 +30,8 @@ import java.util.*;
 public final class EnvironmentalResonance {
 
     // Per‑aspect results
-    private final Map<Identifier, Double> amplification = new HashMap<>();
-    private final Map<Identifier, Double> barrier = new HashMap<>();
+    private final Map<ResourceLocation, Double> amplification = new HashMap<>();
+    private final Map<ResourceLocation, Double> barrier = new HashMap<>();
 
     /**
      * Creates an empty resonance (no effects).
@@ -48,9 +46,9 @@ public final class EnvironmentalResonance {
      * @param chunkPos     the chunk containing the cast origin
      * @param spellAspects the set of aspect identifiers used in the spell
      */
-    public EnvironmentalResonance(ServerWorld world, ChunkPos chunkPos, Collection<Identifier> spellAspects) {
+    public EnvironmentalResonance(ServerLevel world, ChunkPos chunkPos, Collection<ResourceLocation> spellAspects) {
         this();
-        if (world.isClient()) return; // only meaningful on server
+        if (world.isClientSide()) return; // only meaningful on server
 
         // Get environmental aspects from the chunk's Aether data
         var aetherData = dev.overgrown.aspectslib.aether.AetherManager.getAetherData(world, chunkPos);
@@ -58,11 +56,11 @@ public final class EnvironmentalResonance {
 
         // For each spell aspect, look for resonance relationships with every
         // environmental aspect that actually has some Aether.
-        for (Identifier spellAspect : spellAspects) {
+        for (ResourceLocation spellAspect : spellAspects) {
             double totalAmp = 1.0;
             double totalBarrier = 0.0;
 
-            for (Identifier envAspect : aetherData.getAspectIds()) {
+            for (ResourceLocation envAspect : aetherData.getAspectIds()) {
                 int envAmount = aetherData.getCurrentAether(envAspect);
                 if (envAmount <= 0) continue;
 
@@ -90,7 +88,7 @@ public final class EnvironmentalResonance {
      * Returns the amplification factor for the given spell aspect.
      * The result is always ≥ 1.0, where 1.0 means no amplification.
      */
-    public double getAmplificationFactor(Identifier aspect) {
+    public double getAmplificationFactor(ResourceLocation aspect) {
         return amplification.getOrDefault(aspect, 1.0);
     }
 
@@ -99,21 +97,21 @@ public final class EnvironmentalResonance {
      * This is a raw value that can be subtracted from the spell's effect
      * (e.g., damage).  If no opposing aspects are present, returns 0.
      */
-    public double getBarrierCost(Identifier aspect) {
+    public double getBarrierCost(ResourceLocation aspect) {
         return barrier.getOrDefault(aspect, 0.0);
     }
 
     /**
      * Returns true if the given spell aspect is opposed by the environment.
      */
-    public boolean hasOpposition(Identifier aspect) {
+    public boolean hasOpposition(ResourceLocation aspect) {
         return barrier.getOrDefault(aspect, 0.0) > 0;
     }
 
     /**
      * Returns true if the given spell aspect is amplified by the environment.
      */
-    public boolean hasAmplification(Identifier aspect) {
+    public boolean hasAmplification(ResourceLocation aspect) {
         return amplification.getOrDefault(aspect, 1.0) > 1.0;
     }
 
@@ -124,13 +122,13 @@ public final class EnvironmentalResonance {
      */
     public EnvironmentalResonance merge(EnvironmentalResonance other) {
         EnvironmentalResonance result = new EnvironmentalResonance();
-        Set<Identifier> allKeys = new HashSet<>();
+        Set<ResourceLocation> allKeys = new HashSet<>();
         allKeys.addAll(this.amplification.keySet());
         allKeys.addAll(other.amplification.keySet());
         allKeys.addAll(this.barrier.keySet());
         allKeys.addAll(other.barrier.keySet());
 
-        for (Identifier key : allKeys) {
+        for (ResourceLocation key : allKeys) {
             double amp = this.amplification.getOrDefault(key, 1.0)
                     * other.amplification.getOrDefault(key, 1.0);
             double barr = this.barrier.getOrDefault(key, 0.0)

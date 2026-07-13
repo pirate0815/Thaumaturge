@@ -3,25 +3,25 @@ package dev.overgrown.thaumaturge.block.faucet;
 import dev.overgrown.thaumaturge.block.api.AspectContainer;
 import dev.overgrown.thaumaturge.networking.FaucetTransferVisualisation;
 import dev.overgrown.thaumaturge.registry.ModBlocks;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.network.listener.ClientPlayPacketListener;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
-import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 public class FaucetBlockEntity extends BlockEntity {
 
@@ -31,7 +31,7 @@ public class FaucetBlockEntity extends BlockEntity {
 
         public DummyRaycastEntity() {
             super(EntityType.MARKER, null);
-            this.setPos(0.0,-Double.MAX_VALUE,0.0);
+            this.setPosRaw(0.0,-Double.MAX_VALUE,0.0);
         }
 
         @Override
@@ -40,16 +40,16 @@ public class FaucetBlockEntity extends BlockEntity {
         }
 
         @Override
-        protected void initDataTracker() {
+        protected void defineSynchedData() {
         }
 
         @Override
-        protected void readCustomDataFromNbt(NbtCompound nbt) {
+        protected void readAdditionalSaveData(CompoundTag nbt) {
             throw new AssertionError();
         }
 
         @Override
-        protected void writeCustomDataToNbt(NbtCompound nbt) {
+        protected void addAdditionalSaveData(CompoundTag nbt) {
             throw new AssertionError();
         }
     }
@@ -61,21 +61,21 @@ public class FaucetBlockEntity extends BlockEntity {
 
     public FaucetBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlocks.FAUCET_BLOCK_ENTITY, pos, state);
-        updateTick = this.world == null ? 0 : world.getRandom().nextInt(25);
+        updateTick = this.level == null ? 0 : level.getRandom().nextInt(25);
     }
 
-    public static void serverTick(World world, BlockPos pos, BlockState state, FaucetBlockEntity blockEntity) {
-        if (world.getReceivedRedstonePower(pos) > 0) {return;}
+    public static void serverTick(Level world, BlockPos pos, BlockState state, FaucetBlockEntity blockEntity) {
+        if (world.getBestNeighborSignal(pos) > 0) {return;}
 
-        if (world.getTime() % 25 == blockEntity.updateTick) {
-            blockEntity.updateTick = Math.toIntExact((world.getTime() + world.getRandom().nextInt(25)) % 25);
+        if (world.getGameTime() % 25 == blockEntity.updateTick) {
+            blockEntity.updateTick = Math.toIntExact((world.getGameTime() + world.getRandom().nextInt(25)) % 25);
             if (blockEntity.target != null) {
                 BlockEntity targetEntity = world.getBlockEntity(blockEntity.target);
                 if (targetEntity instanceof AspectContainer target) {
-                    BlockEntity sourceEntity = world.getBlockEntity(pos.offset(state.get(FaucetBlock.FACING)));
+                    BlockEntity sourceEntity = world.getBlockEntity(pos.relative(state.getValue(FaucetBlock.FACING)));
                     if (sourceEntity instanceof AspectContainer source && source.canReduceAspectLevels()) {
-                        RaycastContext context = new RaycastContext(FaucetBlock.nozzlePos(pos, state), convert(blockEntity.target), RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.ANY, DummyRaycastEntity.INSTANCE);
-                        BlockHitResult blockHitResult = world.raycast(context);
+                        ClipContext context = new ClipContext(FaucetBlock.nozzlePos(pos, state), convert(blockEntity.target), ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, DummyRaycastEntity.INSTANCE);
+                        BlockHitResult blockHitResult = world.clip(context);
 
                         if (blockHitResult.getType() == HitResult.Type.ENTITY) {
                             return;
@@ -87,20 +87,20 @@ public class FaucetBlockEntity extends BlockEntity {
                             }
                         }
 
-                        Set<Identifier> aspectSet = source.getAspects();
+                        Set<ResourceLocation> aspectSet = source.getAspects();
                         if (aspectSet.isEmpty()) {
                             return;
                         }
 
-                        List<Identifier> aspects = new ArrayList<>(aspectSet);
+                        List<ResourceLocation> aspects = new ArrayList<>(aspectSet);
                         Collections.shuffle(aspects);
 
-                        for (Identifier aspect : aspects) {
+                        for (ResourceLocation aspect : aspects) {
                             int amount = Math.min(source.getReducibleAspectLevel(aspect), MAX_TRANSFER_AMOUNT);
                             amount = target.increaseAspectLevel(aspect, amount);
                             if (amount > 0) {
                                 source.reduceAspectLevel(aspect, amount);
-                                FaucetTransferVisualisation.sendToPlayer((ServerWorld) world, pos, blockEntity.target);
+                                FaucetTransferVisualisation.sendToPlayer((ServerLevel) world, pos, blockEntity.target);
                                 break;
                             }
                         }
@@ -112,41 +112,41 @@ public class FaucetBlockEntity extends BlockEntity {
 
 
 
-    private static Vec3d convert(BlockPos pos) {
-        return new Vec3d(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+    private static Vec3 convert(BlockPos pos) {
+        return new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
     }
 
     public void setTarget(BlockPos target) {
         this.target = target;
-        this.markDirty();
+        this.setChanged();
     }
 
     @Override
-    protected void writeNbt(NbtCompound nbt) {
-        super.writeNbt(nbt);
+    protected void saveAdditional(CompoundTag nbt) {
+        super.saveAdditional(nbt);
         if (target != null) {
             nbt.putLong("target", target.asLong());
         }
     }
 
     @Override
-    public void readNbt(NbtCompound nbt) {
-        super.readNbt(nbt);
+    public void load(CompoundTag nbt) {
+        super.load(nbt);
         if (nbt.contains("target")) {
-            target = BlockPos.fromLong(nbt.getLong("target"));
+            target = BlockPos.of(nbt.getLong("target"));
         }
     }
 
     @Nullable
     @Override
-    public Packet<ClientPlayPacketListener> toUpdatePacket() {
-        return BlockEntityUpdateS2CPacket.create(this);
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
     }
 
     @Override
-    public NbtCompound toInitialChunkDataNbt() {
-        NbtCompound nbt = new NbtCompound();
-        this.writeNbt(nbt);
+    public CompoundTag getUpdateTag() {
+        CompoundTag nbt = new CompoundTag();
+        this.saveAdditional(nbt);
         return nbt;
     }
 }

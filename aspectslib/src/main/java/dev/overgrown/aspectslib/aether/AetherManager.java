@@ -3,22 +3,21 @@ package dev.overgrown.aspectslib.aether;
 import com.google.gson.JsonElement;
 import dev.overgrown.aspectslib.AspectsLib;
 import net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener;
-import net.minecraft.resource.JsonDataLoader;
-import net.minecraft.resource.ResourceManager;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.profiler.Profiler;
-import net.minecraft.world.PersistentStateManager;
-import net.minecraft.world.World;
-
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
+import net.minecraft.util.profiling.ProfilerFiller;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.DimensionDataStorage;
 import java.util.Collection;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-public class AetherManager extends JsonDataLoader implements IdentifiableResourceReloadListener {
-    private static final Map<Identifier, AetherConfig> DIMENSION_CONFIGS = new ConcurrentHashMap<>();
+public class AetherManager extends SimpleJsonResourceReloadListener implements IdentifiableResourceReloadListener {
+    private static final Map<ResourceLocation, AetherConfig> DIMENSION_CONFIGS = new ConcurrentHashMap<>();
     private static final Map<ChunkPos, AetherChunkData> CHUNK_CACHE = new ConcurrentHashMap<>();
     private static MinecraftServer server;
 
@@ -27,7 +26,7 @@ public class AetherManager extends JsonDataLoader implements IdentifiableResourc
     }
 
     @Override
-    protected void apply(Map<Identifier, JsonElement> prepared, ResourceManager manager, Profiler profiler) {
+    protected void apply(Map<ResourceLocation, JsonElement> prepared, ResourceManager manager, ProfilerFiller profiler) {
         DIMENSION_CONFIGS.clear();
         CHUNK_CACHE.clear();
 
@@ -48,68 +47,68 @@ public class AetherManager extends JsonDataLoader implements IdentifiableResourc
         AetherManager.server = server;
     }
 
-    public static AetherChunkData getAetherData(ServerWorld world, ChunkPos chunkPos) {
+    public static AetherChunkData getAetherData(ServerLevel world, ChunkPos chunkPos) {
         AetherWorldState worldState = getWorldState(world);
         return worldState.getOrCreateChunkData(chunkPos, world);
     }
 
-    public static void markAsDeadZone(World world, ChunkPos chunkPos, DeadZoneData data) {
-        if (world.isClient()) return;
+    public static void markAsDeadZone(Level world, ChunkPos chunkPos, DeadZoneData data) {
+        if (world.isClientSide()) return;
 
-        ServerWorld serverWorld = (ServerWorld) world;
+        ServerLevel serverWorld = (ServerLevel) world;
         AetherWorldState worldState = getWorldState(serverWorld);
         worldState.markAsDeadZone(chunkPos, data);
         CHUNK_CACHE.remove(chunkPos);
     }
 
-    public static void removeDeadZone(World world, ChunkPos chunkPos) {
-        if (world.isClient()) return;
+    public static void removeDeadZone(Level world, ChunkPos chunkPos) {
+        if (world.isClientSide()) return;
 
-        ServerWorld serverWorld = (ServerWorld) world;
+        ServerLevel serverWorld = (ServerLevel) world;
         AetherWorldState worldState = getWorldState(serverWorld);
         worldState.removeDeadZone(chunkPos);
     }
 
-    public static boolean isDeadZone(World world, ChunkPos chunkPos) {
-        if (world.isClient()) {
+    public static boolean isDeadZone(Level world, ChunkPos chunkPos) {
+        if (world.isClientSide()) {
             return false;
         }
 
-        ServerWorld serverWorld = (ServerWorld) world;
+        ServerLevel serverWorld = (ServerLevel) world;
         AetherWorldState worldState = getWorldState(serverWorld);
         return worldState.isDeadZone(chunkPos);
     }
 
-    public static DeadZoneData getDeadZoneData(World world, ChunkPos chunkPos) {
-        if (world.isClient()) return null;
+    public static DeadZoneData getDeadZoneData(Level world, ChunkPos chunkPos) {
+        if (world.isClientSide()) return null;
 
-        ServerWorld serverWorld = (ServerWorld) world;
+        ServerLevel serverWorld = (ServerLevel) world;
         AetherWorldState worldState = getWorldState(serverWorld);
         return worldState.getDeadZoneData(chunkPos);
     }
 
-    private static AetherWorldState getWorldState(ServerWorld world) {
-        PersistentStateManager persistentStateManager = world.getPersistentStateManager();
-        return persistentStateManager.getOrCreate(
+    private static AetherWorldState getWorldState(ServerLevel world) {
+        DimensionDataStorage persistentStateManager = world.getDataStorage();
+        return persistentStateManager.computeIfAbsent(
                 AetherWorldState::fromNbt,
                 AetherWorldState::new,
                 "aspectslib_aether"
         );
     }
 
-    public static Collection<AetherChunkData> getAllChunkData(World world) {
-        if (world.isClient()) return CHUNK_CACHE.values();
+    public static Collection<AetherChunkData> getAllChunkData(Level world) {
+        if (world.isClientSide()) return CHUNK_CACHE.values();
 
-        ServerWorld serverWorld = (ServerWorld) world;
+        ServerLevel serverWorld = (ServerLevel) world;
         AetherWorldState worldState = getWorldState(serverWorld);
         return worldState.getAllChunkData();
     }
 
     public static void saveAllData() {
         if (server != null) {
-            for (ServerWorld world : server.getWorlds()) {
+            for (ServerLevel world : server.getAllLevels()) {
                 AetherWorldState worldState = getWorldState(world);
-                worldState.markDirty();
+                worldState.setDirty();
             }
         }
     }
@@ -121,8 +120,8 @@ public class AetherManager extends JsonDataLoader implements IdentifiableResourc
      * @param world The world to get the recovery rate for
      * @return The recovery rate in RU per day
      */
-    public static double getRecoveryRate(World world) {
-        Identifier dimensionId = world.getRegistryKey().getValue();
+    public static double getRecoveryRate(Level world) {
+        ResourceLocation dimensionId = world.dimension().location();
         AetherConfig config = DIMENSION_CONFIGS.get(dimensionId);
         return config != null ? config.recoveryRate : 1.0;
     }
@@ -132,8 +131,8 @@ public class AetherManager extends JsonDataLoader implements IdentifiableResourc
      * @param world The world to get the threshold for
      * @return The RU threshold for permanent dead zones
      */
-    public static int getPermanentDeadZoneThreshold(World world) {
-        Identifier dimensionId = world.getRegistryKey().getValue();
+    public static int getPermanentDeadZoneThreshold(Level world) {
+        ResourceLocation dimensionId = world.dimension().location();
         AetherConfig config = DIMENSION_CONFIGS.get(dimensionId);
         return config != null ? config.permanentDeadZoneThreshold : 10000;
     }
@@ -143,8 +142,8 @@ public class AetherManager extends JsonDataLoader implements IdentifiableResourc
      * @param world The world to get the threshold for
      * @return The recovery threshold as a percentage (0.0 to 1.0)
      */
-    public static double getTemporaryDeadZoneRecoveryThreshold(World world) {
-        Identifier dimensionId = world.getRegistryKey().getValue();
+    public static double getTemporaryDeadZoneRecoveryThreshold(Level world) {
+        ResourceLocation dimensionId = world.dimension().location();
         AetherConfig config = DIMENSION_CONFIGS.get(dimensionId);
         return config != null ? config.temporaryDeadZoneRecoveryThreshold : 0.1;
     }
@@ -154,8 +153,8 @@ public class AetherManager extends JsonDataLoader implements IdentifiableResourc
      * @param world The world to get the volume for
      * @return The volume of a chunk in cubic meters
      */
-    public static int getChunkVolume(World world) {
-        Identifier dimensionId = world.getRegistryKey().getValue();
+    public static int getChunkVolume(Level world) {
+        ResourceLocation dimensionId = world.dimension().location();
         AetherConfig config = DIMENSION_CONFIGS.get(dimensionId);
         return config != null ? config.chunkVolume : (16 * 16 * 256); // Default chunk volume
     }
@@ -165,7 +164,7 @@ public class AetherManager extends JsonDataLoader implements IdentifiableResourc
      * @param dimensionId The dimension identifier
      * @return The Aether configuration, or null if not found
      */
-    public static AetherConfig getDimensionConfig(Identifier dimensionId) {
+    public static AetherConfig getDimensionConfig(ResourceLocation dimensionId) {
         return DIMENSION_CONFIGS.get(dimensionId);
     }
 
@@ -174,7 +173,7 @@ public class AetherManager extends JsonDataLoader implements IdentifiableResourc
      * @param dimensionId The dimension identifier
      * @return True if the dimension has custom configuration
      */
-    public static boolean hasDimensionConfig(Identifier dimensionId) {
+    public static boolean hasDimensionConfig(ResourceLocation dimensionId) {
         return DIMENSION_CONFIGS.containsKey(dimensionId);
     }
 
@@ -182,12 +181,12 @@ public class AetherManager extends JsonDataLoader implements IdentifiableResourc
      * Gets all registered dimension configurations
      * @return A map of all dimension configurations
      */
-    public static Map<Identifier, AetherConfig> getAllDimensionConfigs() {
+    public static Map<ResourceLocation, AetherConfig> getAllDimensionConfigs() {
         return new ConcurrentHashMap<>(DIMENSION_CONFIGS);
     }
 
     @Override
-    public Identifier getFabricId() {
+    public ResourceLocation getFabricId() {
         return AspectsLib.identifier("aether");
     }
 

@@ -1,9 +1,9 @@
 package dev.overgrown.thaumaturge.item.modifier;
 
-import net.minecraft.item.Item;
+import net.minecraft.world.item.Item;
 
 public abstract class ResonanceModifierItem extends Item {
-    public ResonanceModifierItem(Settings settings) {
+    public ResonanceModifierItem(Properties settings) {
         super(settings);
     }
 

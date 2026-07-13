@@ -12,10 +12,10 @@ import dev.overgrown.thaumaturge.spell.input.GauntletInputTracker;
 import dev.overgrown.thaumaturge.spell.input.GauntletInteractionBlocklist;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.resource.ResourceType;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.PackType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -24,8 +24,8 @@ public class Thaumaturge implements ModInitializer {
     public static final String MOD_ID = "thaumaturge";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
-    public static Identifier identifier(String path) {
-        return new Identifier(MOD_ID, path);
+    public static ResourceLocation identifier(String path) {
+        return new ResourceLocation(MOD_ID, path);
     }
 
     @Override
@@ -49,8 +49,8 @@ public class Thaumaturge implements ModInitializer {
         ModWorldGen.initialize();
 
         // Register vessel recipe type and serializer
-        Registry.register(Registries.RECIPE_SERIALIZER, identifier("vessel"), VesselRecipe.Serializer.INSTANCE);
-        Registry.register(Registries.RECIPE_TYPE, identifier("vessel"), VesselRecipe.Type.INSTANCE);
+        Registry.register(BuiltInRegistries.RECIPE_SERIALIZER, identifier("vessel"), VesselRecipe.Serializer.INSTANCE);
+        Registry.register(BuiltInRegistries.RECIPE_TYPE, identifier("vessel"), VesselRecipe.Type.INSTANCE);
 
         // Focal Manipulator spell components
         FocalComponentRegistry.init();
@@ -88,7 +88,7 @@ public class Thaumaturge implements ModInitializer {
         GauntletInteractionBlocklist.register(ModBlocks.FOCAL_MANIPULATOR);
 
         // Resource Manager
-        ResourceManagerHelper server = ResourceManagerHelper.get(ResourceType.SERVER_DATA);
+        ResourceManagerHelper server = ResourceManagerHelper.get(PackType.SERVER_DATA);
         server.registerReloadListener(new AspectReactionPrimitiveManager());
 
         LOGGER.info("Thaumaturge initialized!");

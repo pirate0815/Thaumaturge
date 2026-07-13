@@ -2,45 +2,45 @@ package dev.overgrown.aspectslib.aether;
 
 import dev.overgrown.aspectslib.aspects.data.AspectData;
 import dev.overgrown.aspectslib.aspects.data.BiomeAspectRegistry;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.world.World;
-import net.minecraft.world.biome.Biome;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
 
 public class AetherChunkData {
     public static final int AETHER_SCALE = 100;
 
-    private World world;
+    private Level world;
     private final ChunkPos chunkPos;
-    private final Map<Identifier, Integer> currentAether;
-    private final Map<Identifier, Integer> maxAether;
+    private final Map<ResourceLocation, Integer> currentAether;
+    private final Map<ResourceLocation, Integer> maxAether;
     private long lastRecoveryTime;
     private double totalExpendedThisHour;
     private long hourStartTime;
     private boolean initialized = false;
 
-    public AetherChunkData(World world, ChunkPos chunkPos) {
+    public AetherChunkData(Level world, ChunkPos chunkPos) {
         this.world = world;
         this.chunkPos = chunkPos;
         this.currentAether = new HashMap<>();
         this.maxAether = new HashMap<>();
-        this.lastRecoveryTime = world.getTime();
-        this.hourStartTime = world.getTime();
+        this.lastRecoveryTime = world.getGameTime();
+        this.hourStartTime = world.getGameTime();
         this.totalExpendedThisHour = 0;
 
         initializeFromBiome();
     }
 
-    private AetherChunkData(World world, ChunkPos chunkPos, Map<Identifier, Integer> currentAether,
-                            Map<Identifier, Integer> maxAether, long lastRecoveryTime,
+    private AetherChunkData(Level world, ChunkPos chunkPos, Map<ResourceLocation, Integer> currentAether,
+                            Map<ResourceLocation, Integer> maxAether, long lastRecoveryTime,
                             double totalExpendedThisHour, long hourStartTime) {
         this.world = world;
         this.chunkPos = chunkPos;
@@ -52,7 +52,7 @@ public class AetherChunkData {
         this.initialized = true;
     }
 
-    protected void setWorld(@NotNull World world) {
+    protected void setWorld(@NotNull Level world) {
         this.world = world;
     }
 
@@ -60,21 +60,21 @@ public class AetherChunkData {
         if (initialized) return;
 
         // Sample multiple points in the chunk for better biome representation
-        int[] sampleX = {chunkPos.getStartX() + 4, chunkPos.getStartX() + 8, chunkPos.getStartX() + 12};
-        int[] sampleZ = {chunkPos.getStartZ() + 4, chunkPos.getStartZ() + 8, chunkPos.getStartZ() + 12};
+        int[] sampleX = {chunkPos.getMinBlockX() + 4, chunkPos.getMinBlockX() + 8, chunkPos.getMinBlockX() + 12};
+        int[] sampleZ = {chunkPos.getMinBlockZ() + 4, chunkPos.getMinBlockZ() + 8, chunkPos.getMinBlockZ() + 12};
 
-        Map<Identifier, Integer> biomeAspectTotals = new HashMap<>();
+        Map<ResourceLocation, Integer> biomeAspectTotals = new HashMap<>();
         int sampleCount = 0;
 
         for (int x : sampleX) {
             for (int z : sampleZ) {
                 BlockPos samplePos = new BlockPos(x, 64, z);
-                RegistryEntry<Biome> biomeEntry = world.getBiome(samplePos);
+                Holder<Biome> biomeEntry = world.getBiome(samplePos);
 
-                biomeEntry.getKey().ifPresent(biomeKey -> {
+                biomeEntry.unwrapKey().ifPresent(biomeKey -> {
                     AspectData biomeAspects = BiomeAspectRegistry.get(biomeKey);
                     if (!biomeAspects.isEmpty()) {
-                        for (Map.Entry<Identifier, Integer> entry : biomeAspects.getMap().entrySet()) {
+                        for (Map.Entry<ResourceLocation, Integer> entry : biomeAspects.getMap().entrySet()) {
                             biomeAspectTotals.merge(entry.getKey(), entry.getValue(), Integer::sum);
                         }
                     }
@@ -84,7 +84,7 @@ public class AetherChunkData {
         }
 
         // Calculate average and set capacities
-        for (Map.Entry<Identifier, Integer> entry : biomeAspectTotals.entrySet()) {
+        for (Map.Entry<ResourceLocation, Integer> entry : biomeAspectTotals.entrySet()) {
             int averageDensity = entry.getValue() / sampleCount;
             int capacity = averageDensity * AETHER_SCALE;
             maxAether.put(entry.getKey(), capacity);
@@ -94,7 +94,7 @@ public class AetherChunkData {
         initialized = true;
     }
 
-    public boolean canHarvest(Identifier aspectId, int amount) {
+    public boolean canHarvest(ResourceLocation aspectId, int amount) {
         if (AetherManager.isDeadZone(world, chunkPos)) {
             return false;
         }
@@ -103,7 +103,7 @@ public class AetherChunkData {
         return current != null && current >= amount;
     }
 
-    public boolean harvestAether(Identifier aspectId, int amount) {
+    public boolean harvestAether(ResourceLocation aspectId, int amount) {
         if (!canHarvest(aspectId, amount)) {
             return false;
         }
@@ -119,7 +119,7 @@ public class AetherChunkData {
     }
 
     private void checkForDeadZone() {
-        long currentTime = world.getTime();
+        long currentTime = world.getGameTime();
 
         // Reset hourly counter if needed
         if (currentTime - hourStartTime > 72000) { // 1 hour in ticks
@@ -129,13 +129,13 @@ public class AetherChunkData {
 
         // Check for permanent dead zone condition
         if (totalExpendedThisHour > AetherManager.getPermanentDeadZoneThreshold(world)) {
-            AetherManager.markAsDeadZone(world, chunkPos, new DeadZoneData(true, world.getTime()));
+            AetherManager.markAsDeadZone(world, chunkPos, new DeadZoneData(true, world.getGameTime()));
             return;
         }
 
         // Check for temporary dead zone condition (all aspects severely depleted)
         boolean severelyDepleted = true;
-        for (Map.Entry<Identifier, Integer> entry : currentAether.entrySet()) {
+        for (Map.Entry<ResourceLocation, Integer> entry : currentAether.entrySet()) {
             int max = maxAether.getOrDefault(entry.getKey(), 0);
             if (max > 0 && entry.getValue() > max * 0.1) { // Less than 90% depleted
                 severelyDepleted = false;
@@ -144,7 +144,7 @@ public class AetherChunkData {
         }
 
         if (severelyDepleted) {
-            AetherManager.markAsDeadZone(world, chunkPos, new DeadZoneData(false, world.getTime()));
+            AetherManager.markAsDeadZone(world, chunkPos, new DeadZoneData(false, world.getGameTime()));
         }
     }
 
@@ -156,7 +156,7 @@ public class AetherChunkData {
             return;
         }
 
-        long currentTime = world.getTime();
+        long currentTime = world.getGameTime();
         long timeSinceLastRecovery = currentTime - lastRecoveryTime;
 
         // Recover based on configured rate
@@ -165,18 +165,18 @@ public class AetherChunkData {
             float recoveryCycles = (timeSinceLastRecovery / 24000f); // 100 Units = 1.00 RU/M^2 per Minecraft Day
             int recoveryAmount = (int) (recoveryRate * recoveryCycles * AETHER_SCALE);
 
-            for (Map.Entry<Identifier, Integer> entry : maxAether.entrySet()) {
-                Identifier aspectId = entry.getKey();
+            for (Map.Entry<ResourceLocation, Integer> entry : maxAether.entrySet()) {
+                ResourceLocation aspectId = entry.getKey();
                 int max = entry.getValue();
                 int current = currentAether.getOrDefault(aspectId, 0);
                 if (current < max) {
                     currentAether.put(aspectId, Math.min(current + recoveryAmount, max));
                 }
             }
-            Set<Identifier> uniqueCurrentAspects = new HashSet<Identifier>(currentAether.keySet());
+            Set<ResourceLocation> uniqueCurrentAspects = new HashSet<ResourceLocation>(currentAether.keySet());
             uniqueCurrentAspects.removeAll(maxAether.keySet());
 
-            for (Identifier aspect : uniqueCurrentAspects) {
+            for (ResourceLocation aspect : uniqueCurrentAspects) {
                 this.modifyAspectLevel(aspect, - (int) (recoveryCycles * recoveryRate * AETHER_SCALE));
 
             }
@@ -190,7 +190,7 @@ public class AetherChunkData {
             return;
         }
 
-        long currentTime = world.getTime();
+        long currentTime = world.getGameTime();
         long timeSinceLastRecovery = currentTime - lastRecoveryTime;
 
         if (timeSinceLastRecovery >= 24000) {
@@ -199,8 +199,8 @@ public class AetherChunkData {
 
             boolean sufficientlyRecovered = true;
 
-            for (Map.Entry<Identifier, Integer> entry : maxAether.entrySet()) {
-                Identifier aspectId = entry.getKey();
+            for (Map.Entry<ResourceLocation, Integer> entry : maxAether.entrySet()) {
+                ResourceLocation aspectId = entry.getKey();
                 int max = entry.getValue();
                 int current = currentAether.getOrDefault(aspectId, 0);
 
@@ -223,25 +223,25 @@ public class AetherChunkData {
         }
     }
 
-    public int getCurrentAether(Identifier aspectId) {
+    public int getCurrentAether(ResourceLocation aspectId) {
         return currentAether.getOrDefault(aspectId, 0);
     }
 
-    public int getMaxAether(Identifier aspectId) {
+    public int getMaxAether(ResourceLocation aspectId) {
         return maxAether.getOrDefault(aspectId, 0);
     }
 
-    public double getAetherPercentage(Identifier aspectId) {
+    public double getAetherPercentage(ResourceLocation aspectId) {
         int max = getMaxAether(aspectId);
         if (max == 0) return 0;
         return (double) getCurrentAether(aspectId) / max;
     }
 
-    public Set<Identifier> getAspectIds() {
+    public Set<ResourceLocation> getAspectIds() {
         return Collections.unmodifiableSet(currentAether.keySet());
     }
 
-    public void modifyAspectLevel(Identifier aspect, int amount) {
+    public void modifyAspectLevel(ResourceLocation aspect, int amount) {
         int level = currentAether.getOrDefault(aspect, 0) + amount;
         if (level > 0) {
             currentAether.put(aspect, level);
@@ -250,7 +250,7 @@ public class AetherChunkData {
         }
     }
 
-    public void setAspectLevel(Identifier aspect, int level) {
+    public void setAspectLevel(ResourceLocation aspect, int level) {
         if (level > 0 || maxAether.containsKey(aspect)) {
             currentAether.put(aspect, level);
         } else {
@@ -262,13 +262,13 @@ public class AetherChunkData {
         return currentAether.isEmpty() && maxAether.isEmpty();
     }
 
-    public NbtCompound toNbt() {
-        NbtCompound nbt = new NbtCompound();
+    public CompoundTag toNbt() {
+        CompoundTag nbt = new CompoundTag();
 
         // Save current Aether
-        NbtList currentList = new NbtList();
-        for (Map.Entry<Identifier, Integer> entry : currentAether.entrySet()) {
-            NbtCompound aspectNbt = new NbtCompound();
+        ListTag currentList = new ListTag();
+        for (Map.Entry<ResourceLocation, Integer> entry : currentAether.entrySet()) {
+            CompoundTag aspectNbt = new CompoundTag();
             aspectNbt.putString("Aspect", entry.getKey().toString());
             aspectNbt.putInt("Amount", entry.getValue());
             currentList.add(aspectNbt);
@@ -276,9 +276,9 @@ public class AetherChunkData {
         nbt.put("CurrentAether", currentList);
 
         // Save max Aether
-        NbtList maxList = new NbtList();
-        for (Map.Entry<Identifier, Integer> entry : maxAether.entrySet()) {
-            NbtCompound aspectNbt = new NbtCompound();
+        ListTag maxList = new ListTag();
+        for (Map.Entry<ResourceLocation, Integer> entry : maxAether.entrySet()) {
+            CompoundTag aspectNbt = new CompoundTag();
             aspectNbt.putString("Aspect", entry.getKey().toString());
             aspectNbt.putInt("Amount", entry.getValue());
             maxList.add(aspectNbt);
@@ -293,27 +293,27 @@ public class AetherChunkData {
         return nbt;
     }
 
-    public static AetherChunkData fromNbt(NbtCompound nbt) {
-        Map<Identifier, Integer> currentAether = new HashMap<>();
-        Map<Identifier, Integer> maxAether = new HashMap<>();
+    public static AetherChunkData fromNbt(CompoundTag nbt) {
+        Map<ResourceLocation, Integer> currentAether = new HashMap<>();
+        Map<ResourceLocation, Integer> maxAether = new HashMap<>();
 
         // Load current Aether
-        if (nbt.contains("CurrentAether", NbtElement.LIST_TYPE)) {
-            NbtList currentList = nbt.getList("CurrentAether", NbtElement.COMPOUND_TYPE);
+        if (nbt.contains("CurrentAether", Tag.TAG_LIST)) {
+            ListTag currentList = nbt.getList("CurrentAether", Tag.TAG_COMPOUND);
             for (int i = 0; i < currentList.size(); i++) {
-                NbtCompound aspectNbt = currentList.getCompound(i);
-                Identifier aspectId = new Identifier(aspectNbt.getString("Aspect"));
+                CompoundTag aspectNbt = currentList.getCompound(i);
+                ResourceLocation aspectId = new ResourceLocation(aspectNbt.getString("Aspect"));
                 int amount = aspectNbt.getInt("Amount");
                 currentAether.put(aspectId, amount);
             }
         }
 
         // Load max Aether
-        if (nbt.contains("MaxAether", NbtElement.LIST_TYPE)) {
-            NbtList maxList = nbt.getList("MaxAether", NbtElement.COMPOUND_TYPE);
+        if (nbt.contains("MaxAether", Tag.TAG_LIST)) {
+            ListTag maxList = nbt.getList("MaxAether", Tag.TAG_COMPOUND);
             for (int i = 0; i < maxList.size(); i++) {
-                NbtCompound aspectNbt = maxList.getCompound(i);
-                Identifier aspectId = new Identifier(aspectNbt.getString("Aspect"));
+                CompoundTag aspectNbt = maxList.getCompound(i);
+                ResourceLocation aspectId = new ResourceLocation(aspectNbt.getString("Aspect"));
                 int amount = aspectNbt.getInt("Amount");
                 maxAether.put(aspectId, amount);
             }

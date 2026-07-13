@@ -2,16 +2,15 @@ package dev.overgrown.thaumaturge.spell.component;
 
 import dev.overgrown.aspectslib.spell.cost.SpellDuration;
 import dev.overgrown.aspectslib.spell.cost.SpellRange;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-
 import java.util.List;
 import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * A modular spell-effect block attached to an Aspect.
@@ -35,14 +34,14 @@ import java.util.Map;
 public interface GauntletSpellEffect {
 
     /** Identifier matching the Aspect this effect belongs to. */
-    Identifier getAspectId();
+    ResourceLocation getAspectId();
 
     /**
      * Aspect intensities consumed by this effect.
      * Key = Aspect ID, Value = intensity 1–10.
      * The primary Aspect should always be present with intensity 3–7.
      */
-    Map<Identifier, Integer> getAspectIntensities();
+    Map<ResourceLocation, Integer> getAspectIntensities();
 
     /** Default range; may be overridden per context. */
     default SpellRange getDefaultRange() {
@@ -86,13 +85,13 @@ public interface GauntletSpellEffect {
      * @param powered          whether the cast was a "powered" variant
      */
     record GauntletCastContext(
-            ServerPlayerEntity caster,
-            ServerWorld world,
-            Vec3d castOrigin,
+            ServerPlayer caster,
+            ServerLevel world,
+            Vec3 castOrigin,
             List<Entity> entityTargets,
             List<BlockPos> blockTargets,
             String focusTier,
-            List<Identifier> modifierIds,
+            List<ResourceLocation> modifierIds,
             double potencyMult,
             boolean powered
     ) {

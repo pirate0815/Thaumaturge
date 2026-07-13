@@ -1,8 +1,7 @@
 package dev.overgrown.aspectslib.spell.resonance;
 
-import net.minecraft.util.Identifier;
-
 import java.util.Optional;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Describes a Volatile Resonance pair (marked {@code ⚡} in Notation), two
@@ -33,9 +32,9 @@ import java.util.Optional;
  * </table>
  */
 public record VolatileResonancePair(
-        Identifier aspect1,
-        Identifier aspect2,
-        Identifier byproductAspect,
+        ResourceLocation aspect1,
+        ResourceLocation aspect2,
+        ResourceLocation byproductAspect,
         double byproductIntensityMultiplier,
         boolean asymmetric,
         String notes
@@ -45,7 +44,7 @@ public record VolatileResonancePair(
      * Returns {@code true} if this pair involves the given two Aspect IDs,
      * regardless of order.
      */
-    public boolean matches(Identifier a, Identifier b) {
+    public boolean matches(ResourceLocation a, ResourceLocation b) {
         return (aspect1.equals(a) && aspect2.equals(b))
                 || (aspect1.equals(b) && aspect2.equals(a));
     }
@@ -55,7 +54,7 @@ public record VolatileResonancePair(
      * Some pairs produce a pure energy discharge rather than a spawned Aspect;
      * in those cases an empty Optional is returned.
      */
-    public Optional<Identifier> getByproductAspect() {
+    public Optional<ResourceLocation> getByproductAspect() {
         return Optional.ofNullable(byproductAspect);
     }
 
@@ -73,8 +72,8 @@ public record VolatileResonancePair(
      * Convenience builder for creating a symmetric pair (most cases).
      */
     public static VolatileResonancePair of(
-            Identifier a1, Identifier a2,
-            Identifier byproduct, double multiplier, String notes) {
+            ResourceLocation a1, ResourceLocation a2,
+            ResourceLocation byproduct, double multiplier, String notes) {
         return new VolatileResonancePair(a1, a2, byproduct, multiplier, false, notes);
     }
 
@@ -83,8 +82,8 @@ public record VolatileResonancePair(
      * {@code aspect2} at greater efficiency (e.g. TEN consumes LUX 2:3).
      */
     public static VolatileResonancePair asymmetric(
-            Identifier dominant, Identifier consumed,
-            Identifier byproduct, double multiplier, String notes) {
+            ResourceLocation dominant, ResourceLocation consumed,
+            ResourceLocation byproduct, double multiplier, String notes) {
         return new VolatileResonancePair(dominant, consumed, byproduct, multiplier, true, notes);
     }
 }

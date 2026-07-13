@@ -16,11 +16,10 @@ import dev.overgrown.aspectslib.spell.perception.AetherSightData;
 import dev.overgrown.aspectslib.spell.resonance.VolatileResonanceRegistry;
 import dev.overgrown.aspectslib.spell.unraveling.UnravelingStage;
 import dev.overgrown.aspectslib.spell.unraveling.UnravelingTracker;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.Identifier;
-
 import java.util.Collection;
 import java.util.Optional;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.LivingEntity;
 
 /**
  * Single-entry-point public API for AspectsLib's spell system.
@@ -59,7 +58,7 @@ public final class SpellAPI {
     }
 
     /** Returns the registered spell for {@code id}, or empty. */
-    public static Optional<Spell> getSpell(Identifier id) {
+    public static Optional<Spell> getSpell(ResourceLocation id) {
         return SpellRegistry.get(id);
     }
 
@@ -68,7 +67,7 @@ public final class SpellAPI {
      *
      * @throws IllegalArgumentException if {@code id} is already registered
      */
-    public static void registerModifier(Identifier id, SpellModifier modifier) {
+    public static void registerModifier(ResourceLocation id, SpellModifier modifier) {
         ModifierRegistry.register(id, modifier);
     }
 
@@ -89,7 +88,7 @@ public final class SpellAPI {
      * @param range range code
      * @param duration duration code
      */
-    public static double computeSimpleCost(Identifier aspectId, int intensity,
+    public static double computeSimpleCost(ResourceLocation aspectId, int intensity,
                                            SpellRange range, SpellDuration duration) {
         return AetherCostCalculator.compute(
                 new SpellCostParams.Builder()
@@ -106,7 +105,7 @@ public final class SpellAPI {
      * @param aspectIds aspects present in the spell
      * @param atLeyNode whether the cast is at a Ley Node
      */
-    public static double resonanceDiscount(Collection<Identifier> aspectIds, boolean atLeyNode) {
+    public static double resonanceDiscount(Collection<ResourceLocation> aspectIds, boolean atLeyNode) {
         return ResonanceDiscountCalculator.compute(aspectIds, atLeyNode);
     }
 
@@ -121,7 +120,7 @@ public final class SpellAPI {
 
     /** Returns all Volatile pairs who's both members appear in {@code aspectIds}. */
     public static java.util.List<dev.overgrown.aspectslib.spell.resonance.VolatileResonancePair>
-    detectVolatilePairs(Collection<Identifier> aspectIds) {
+    detectVolatilePairs(Collection<ResourceLocation> aspectIds) {
         return VolatileResonanceRegistry.detectPairs(aspectIds);
     }
 

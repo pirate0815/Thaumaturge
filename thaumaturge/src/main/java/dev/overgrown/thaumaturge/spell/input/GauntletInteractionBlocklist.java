@@ -1,15 +1,14 @@
 package dev.overgrown.thaumaturge.spell.input;
 
-import net.minecraft.block.Block;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
-
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 
 /**
- * Tracks blocks whose {@link Block#onUse} would consume the right-click, so that
+ * Tracks blocks whose {@link Block#use} would consume the right-click, so that
  * the gauntlet does <em>not</em> register the interaction as a spell-combo input. Must register blocks during mod initialization like this:
  * <pre>{@code
  * GauntletInteractionBlocklist.register(ModBlocks.VESSEL);
@@ -32,7 +31,7 @@ public final class GauntletInteractionBlocklist {
 
     /** Returns {@code true} if right-clicking the block at {@code pos} should NOT
      *  register as a gauntlet input. */
-    public static boolean isSuppressed(World world, BlockPos pos) {
+    public static boolean isSuppressed(Level world, BlockPos pos) {
         if (pos == null) return false;
         Block block = world.getBlockState(pos).getBlock();
         return BLOCKLIST.contains(block);

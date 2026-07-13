@@ -7,23 +7,22 @@ import dev.overgrown.aspectslib.aspects.data.ModRegistries;
 import dev.overgrown.aspectslib.entity.aura_node.AuraNodeEntity;
 import dev.overgrown.thaumaturge.block.api.AspectContainer;
 import dev.overgrown.thaumaturge.item.aetheric_goggles.AethericGogglesItem;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 import java.util.Set;
 
 public class AethericGogglesOverlay implements HudRenderCallback {
@@ -34,27 +33,27 @@ public class AethericGogglesOverlay implements HudRenderCallback {
     private static final int TEXT_Y_OFFSET = 5;
 
     @Override
-    public void onHudRender(DrawContext drawContext, float tickDelta) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player == null || client.world == null) return;
+    public void onHudRender(GuiGraphics drawContext, float tickDelta) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null || client.level == null) return;
 
         // Only render if wearing goggles
         if (!AethericGogglesItem.isWearingGoggles(client.player)) return;
 
-        HitResult hit = client.crosshairTarget;
+        HitResult hit = client.hitResult;
         if (hit == null || hit.getType() == HitResult.Type.MISS) return;
 
-        int screenWidth = client.getWindow().getScaledWidth();
-        int screenHeight = client.getWindow().getScaledHeight();
+        int screenWidth = client.getWindow().getGuiScaledWidth();
+        int screenHeight = client.getWindow().getGuiScaledHeight();
         int x = screenWidth / 2;
         int y = screenHeight / 2 + CROSSHAIR_OFFSET_Y;
 
         if (hit.getType() == HitResult.Type.BLOCK) {
             BlockHitResult blockHit = (BlockHitResult) hit;
             BlockPos pos = blockHit.getBlockPos();
-            BlockState state = client.world.getBlockState(pos);
+            BlockState state = client.level.getBlockState(pos);
 
-            if (client.world.getBlockEntity(pos) instanceof AspectContainer container) {
+            if (client.level.getBlockEntity(pos) instanceof AspectContainer container) {
                 if (!container.getAspects().isEmpty()) {
                     renderBlockEntityAspects(drawContext, container, x, y);
                     return;
@@ -77,7 +76,7 @@ public class AethericGogglesOverlay implements HudRenderCallback {
         }
     }
 
-    private AspectData getAspectDataForTarget(MinecraftClient client, HitResult hit) {
+    private AspectData getAspectDataForTarget(Minecraft client, HitResult hit) {
         if (hit.getType() == HitResult.Type.ENTITY) {
             EntityHitResult entityHit = (EntityHitResult) hit;
             Entity entity = entityHit.getEntity();
@@ -89,16 +88,16 @@ public class AethericGogglesOverlay implements HudRenderCallback {
                 }
             } else if (entity instanceof ItemEntity itemEntity) {
                 // Handle item entities
-                ItemStack stack = itemEntity.getStack();
+                ItemStack stack = itemEntity.getItem();
                 return ((dev.overgrown.aspectslib.aspects.api.IAspectDataProvider) (Object) stack).aspectslib$getAspectData();
             }
         }
         return null;
     }
 
-    private void renderAuraNodeAspects(DrawContext context, AuraNodeEntity auraNode, int centerX, int centerY) {
-        TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
-        boolean showNames = MinecraftClient.getInstance().options.sneakKey.isPressed();
+    private void renderAuraNodeAspects(GuiGraphics context, AuraNodeEntity auraNode, int centerX, int centerY) {
+        Font textRenderer = Minecraft.getInstance().font;
+        boolean showNames = Minecraft.getInstance().options.keyShift.isDown();
 
         // Get aspects from the aura node
         var aspects = auraNode.getAspects();
@@ -112,8 +111,8 @@ public class AethericGogglesOverlay implements HudRenderCallback {
 
             int currentValue = entry.getValue().current;
             int textWidth = showNames ?
-                    textRenderer.getWidth(aspect.getTranslatedName()) :
-                    textRenderer.getWidth(currentValue + "/" + entry.getValue().original);
+                    textRenderer.width(aspect.getTranslatedName()) :
+                    textRenderer.width(currentValue + "/" + entry.getValue().original);
 
             totalWidth += ASPECT_ICON_SIZE + textWidth + ASPECT_SPACING;
         }
@@ -122,39 +121,39 @@ public class AethericGogglesOverlay implements HudRenderCallback {
         int currentX = centerX - totalWidth / 2;
 
         for (var entry : aspects.entrySet()) {
-            Identifier aspectId = entry.getKey();
+            ResourceLocation aspectId = entry.getKey();
             Aspect aspect = ModRegistries.ASPECTS.get(aspectId);
             if (aspect == null) continue;
 
             int currentValue = entry.getValue().current;
             int originalValue = entry.getValue().original;
 
-            Identifier texture = aspect.textureLocation();
-            context.drawTexture(texture, currentX, centerY, 0, 0,
+            ResourceLocation texture = aspect.textureLocation();
+            context.blit(texture, currentX, centerY, 0, 0,
                     ASPECT_ICON_SIZE, ASPECT_ICON_SIZE,
                     ASPECT_ICON_SIZE, ASPECT_ICON_SIZE);
 
             if (showNames) {
-                Text aspectText = aspect.getTranslatedName().formatted(Formatting.WHITE);
-                context.drawText(textRenderer, aspectText,
+                Component aspectText = aspect.getTranslatedName().withStyle(ChatFormatting.WHITE);
+                context.drawString(textRenderer, aspectText,
                         currentX + ASPECT_TEXT_OFFSET,
                         centerY + TEXT_Y_OFFSET,
                         0xFFFFFF, false);
-                currentX += ASPECT_ICON_SIZE + textRenderer.getWidth(aspectText) + ASPECT_SPACING;
+                currentX += ASPECT_ICON_SIZE + textRenderer.width(aspectText) + ASPECT_SPACING;
             } else {
                 String value = currentValue + "/" + originalValue;
-                context.drawText(textRenderer, value,
+                context.drawString(textRenderer, value,
                         currentX + ASPECT_TEXT_OFFSET,
                         centerY + TEXT_Y_OFFSET,
                         0xFFFFFF, false);
-                currentX += ASPECT_ICON_SIZE + textRenderer.getWidth(value) + ASPECT_SPACING;
+                currentX += ASPECT_ICON_SIZE + textRenderer.width(value) + ASPECT_SPACING;
             }
         }
     }
 
-    private void renderAspectData(DrawContext context, AspectData data, int centerX, int centerY) {
-        TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
-        boolean showNames = MinecraftClient.getInstance().options.sneakKey.isPressed();
+    private void renderAspectData(GuiGraphics context, AspectData data, int centerX, int centerY) {
+        Font textRenderer = Minecraft.getInstance().font;
+        boolean showNames = Minecraft.getInstance().options.keyShift.isDown();
 
         // Calculate total width for centering
         int totalWidth = 0;
@@ -163,8 +162,8 @@ public class AethericGogglesOverlay implements HudRenderCallback {
             if (aspect == null) continue;
 
             int textWidth = showNames ?
-                    textRenderer.getWidth(aspect.getTranslatedName()) :
-                    textRenderer.getWidth(String.valueOf(entry.getIntValue()));
+                    textRenderer.width(aspect.getTranslatedName()) :
+                    textRenderer.width(String.valueOf(entry.getIntValue()));
 
             totalWidth += ASPECT_ICON_SIZE + textWidth + ASPECT_SPACING;
         }
@@ -173,54 +172,54 @@ public class AethericGogglesOverlay implements HudRenderCallback {
         int currentX = centerX - totalWidth / 2;
 
         for (var entry : data.getMap().object2IntEntrySet()) {
-            Identifier aspectId = entry.getKey();
+            ResourceLocation aspectId = entry.getKey();
             Aspect aspect = ModRegistries.ASPECTS.get(aspectId);
             if (aspect == null) continue;
 
-            Identifier texture = aspect.textureLocation();
-            context.drawTexture(texture, currentX, centerY, 0, 0,
+            ResourceLocation texture = aspect.textureLocation();
+            context.blit(texture, currentX, centerY, 0, 0,
                     ASPECT_ICON_SIZE, ASPECT_ICON_SIZE,
                     ASPECT_ICON_SIZE, ASPECT_ICON_SIZE);
 
             if (showNames) {
-                Text aspectText = aspect.getTranslatedName().formatted(Formatting.WHITE);
-                context.drawText(textRenderer, aspectText,
+                Component aspectText = aspect.getTranslatedName().withStyle(ChatFormatting.WHITE);
+                context.drawString(textRenderer, aspectText,
                         currentX + ASPECT_TEXT_OFFSET,
                         centerY + TEXT_Y_OFFSET,
                         0xFFFFFF, false);
-                currentX += ASPECT_ICON_SIZE + textRenderer.getWidth(aspectText) + ASPECT_SPACING;
+                currentX += ASPECT_ICON_SIZE + textRenderer.width(aspectText) + ASPECT_SPACING;
             } else {
                 String value = String.valueOf(entry.getIntValue());
-                context.drawText(textRenderer, value,
+                context.drawString(textRenderer, value,
                         currentX + ASPECT_TEXT_OFFSET,
                         centerY + TEXT_Y_OFFSET,
                         0xFFFFFF, false);
-                currentX += ASPECT_ICON_SIZE + textRenderer.getWidth(value) + ASPECT_SPACING;
+                currentX += ASPECT_ICON_SIZE + textRenderer.width(value) + ASPECT_SPACING;
             }
         }
     }
 
-    private void renderBlockEntityAspects(DrawContext context, AspectContainer container, int centerX, int centerY) {
-        TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
-        boolean showNames = MinecraftClient.getInstance().options.sneakKey.isPressed();
+    private void renderBlockEntityAspects(GuiGraphics context, AspectContainer container, int centerX, int centerY) {
+        Font textRenderer = Minecraft.getInstance().font;
+        boolean showNames = Minecraft.getInstance().options.keyShift.isDown();
 
         // Calculate total width for centering
         int totalWidth = 0;
-        Set<Identifier> aspects = container.getAspects();
+        Set<ResourceLocation> aspects = container.getAspects();
         String[] displayStrings = new String[aspects.size()];
 
-        for (Identifier identifier : aspects) {
+        for (ResourceLocation identifier : aspects) {
             Aspect aspect = ModRegistries.ASPECTS.get(identifier);
             if (aspect == null) continue;
 
 
             int textWidth;
             if (showNames) {
-                textWidth = textRenderer.getWidth(aspect.getTranslatedName());
+                textWidth = textRenderer.width(aspect.getTranslatedName());
             } else {
                 int level = container.getAspectLevel(identifier);
                 Integer desiredLevel = container.getDesiredAspectLeve(identifier);
-                textWidth = textRenderer.getWidth(desiredLevel == null ? String.valueOf(level) : level + "/" + desiredLevel);
+                textWidth = textRenderer.width(desiredLevel == null ? String.valueOf(level) : level + "/" + desiredLevel);
             }
             totalWidth += ASPECT_ICON_SIZE + textWidth + ASPECT_SPACING;
         }
@@ -228,31 +227,31 @@ public class AethericGogglesOverlay implements HudRenderCallback {
         // Start position for drawing
         int currentX = centerX - totalWidth / 2;
 
-        for (Identifier identifier : container.getAspects()) {
+        for (ResourceLocation identifier : container.getAspects()) {
             Aspect aspect = ModRegistries.ASPECTS.get(identifier);
             if (aspect == null) continue;
 
-            Identifier texture = aspect.textureLocation();
-            context.drawTexture(texture, currentX, centerY, 0, 0,
+            ResourceLocation texture = aspect.textureLocation();
+            context.blit(texture, currentX, centerY, 0, 0,
                     ASPECT_ICON_SIZE, ASPECT_ICON_SIZE,
                     ASPECT_ICON_SIZE, ASPECT_ICON_SIZE);
 
             if (showNames) {
-                Text aspectText = aspect.getTranslatedName().formatted(Formatting.WHITE);
-                context.drawText(textRenderer, aspectText,
+                Component aspectText = aspect.getTranslatedName().withStyle(ChatFormatting.WHITE);
+                context.drawString(textRenderer, aspectText,
                         currentX + ASPECT_TEXT_OFFSET,
                         centerY + TEXT_Y_OFFSET,
                         0xFFFFFF, false);
-                currentX += ASPECT_ICON_SIZE + textRenderer.getWidth(aspectText) + ASPECT_SPACING;
+                currentX += ASPECT_ICON_SIZE + textRenderer.width(aspectText) + ASPECT_SPACING;
             } else {
                 int level = container.getAspectLevel(identifier);
                 Integer desiredLevel = container.getDesiredAspectLeve(identifier);
                 String value = desiredLevel == null ? String.valueOf(level) : level + "/" + desiredLevel;
-                context.drawText(textRenderer, value,
+                context.drawString(textRenderer, value,
                         currentX + ASPECT_TEXT_OFFSET,
                         centerY + TEXT_Y_OFFSET,
                         0xFFFFFF, false);
-                currentX += ASPECT_ICON_SIZE + textRenderer.getWidth(value) + ASPECT_SPACING;
+                currentX += ASPECT_ICON_SIZE + textRenderer.width(value) + ASPECT_SPACING;
             }
         }
     }

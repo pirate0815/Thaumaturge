@@ -1,9 +1,8 @@
 package dev.overgrown.thaumaturge.spell.focal;
 
-import net.minecraft.util.Identifier;
-
 import java.util.List;
 import java.util.Set;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Static definition of a spell component that can be placed in the focal manipulator's spell tree.
@@ -19,12 +18,12 @@ import java.util.Set;
  * @param parameters      tunable parameters for this component (may be empty)
  */
 public record SpellComponentDefinition(
-        Identifier id,
+        ResourceLocation id,
         String name,
         SpellComponentType type,
         int baseComplexity,
         Set<SpellComponentType> allowedChildren,
-        Identifier icon,
+        ResourceLocation icon,
         Set<Socket> provides,
         Set<Socket> requires,
         List<ParameterDef> parameters

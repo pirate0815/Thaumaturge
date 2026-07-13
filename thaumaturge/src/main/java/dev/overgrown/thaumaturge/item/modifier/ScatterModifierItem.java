@@ -1,7 +1,7 @@
 package dev.overgrown.thaumaturge.item.modifier;
 
 public class ScatterModifierItem extends ResonanceModifierItem {
-    public ScatterModifierItem(Settings settings) {
+    public ScatterModifierItem(Properties settings) {
         super(settings);
     }
 

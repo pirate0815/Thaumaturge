@@ -1,27 +1,27 @@
 package dev.overgrown.aspectslib.aether;
 
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.world.PersistentState;
-import net.minecraft.world.World;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.saveddata.SavedData;
 
-public class AetherWorldState extends PersistentState {
+public class AetherWorldState extends SavedData {
     private final Map<ChunkPos, AetherChunkData> chunkData = new HashMap<>();
     private final Map<ChunkPos, DeadZoneData> deadZones = new HashMap<>();
-    private World world;
+    private Level world;
 
     public AetherWorldState() {
         super();
     }
 
-    public AetherChunkData getOrCreateChunkData(ChunkPos chunkPos, World world) {
+    public AetherChunkData getOrCreateChunkData(ChunkPos chunkPos, Level world) {
         // Ensure that on first request of a chunk, the world reference is set for all chunks loaded from disk
         if (this.world == null) {
             this.world = world;
@@ -31,7 +31,7 @@ public class AetherWorldState extends PersistentState {
         }
         return chunkData.computeIfAbsent(chunkPos, pos -> {
             AetherChunkData data = new AetherChunkData(world, pos);
-            markDirty();
+            setDirty();
             return data;
         });
     }
@@ -39,12 +39,12 @@ public class AetherWorldState extends PersistentState {
     public void markAsDeadZone(ChunkPos chunkPos, DeadZoneData data) {
         chunkData.remove(chunkPos);
         deadZones.put(chunkPos, data);
-        markDirty();
+        setDirty();
     }
 
     public void removeDeadZone(ChunkPos chunkPos) {
         deadZones.remove(chunkPos);
-        markDirty();
+        setDirty();
     }
 
     public boolean isDeadZone(ChunkPos chunkPos) {
@@ -60,12 +60,12 @@ public class AetherWorldState extends PersistentState {
     }
 
     @Override
-    public NbtCompound writeNbt(NbtCompound nbt) {
+    public CompoundTag save(CompoundTag nbt) {
         // Save chunk data
-        NbtList chunkDataList = new NbtList();
+        ListTag chunkDataList = new ListTag();
         for (Map.Entry<ChunkPos, AetherChunkData> entry : chunkData.entrySet()) {
             if (!entry.getValue().isEmpty()) { // Only save non-empty data
-                NbtCompound chunkNbt = new NbtCompound();
+                CompoundTag chunkNbt = new CompoundTag();
                 chunkNbt.putLong("Pos", entry.getKey().toLong());
                 chunkNbt.put("Data", entry.getValue().toNbt());
                 chunkDataList.add(chunkNbt);
@@ -74,9 +74,9 @@ public class AetherWorldState extends PersistentState {
         nbt.put("ChunkData", chunkDataList);
 
         // Save dead zones
-        NbtList deadZoneList = new NbtList();
+        ListTag deadZoneList = new ListTag();
         for (Map.Entry<ChunkPos, DeadZoneData> entry : deadZones.entrySet()) {
-            NbtCompound deadZoneNbt = new NbtCompound();
+            CompoundTag deadZoneNbt = new CompoundTag();
             deadZoneNbt.putLong("Pos", entry.getKey().toLong());
             deadZoneNbt.put("DeadZoneData", entry.getValue().toNbt());
             deadZoneList.add(deadZoneNbt);
@@ -86,14 +86,14 @@ public class AetherWorldState extends PersistentState {
         return nbt;
     }
 
-    public static AetherWorldState fromNbt(NbtCompound nbt) {
+    public static AetherWorldState fromNbt(CompoundTag nbt) {
         AetherWorldState state = new AetherWorldState();
 
         // Load chunk data
-        if (nbt.contains("ChunkData", NbtElement.LIST_TYPE)) {
-            NbtList chunkDataList = nbt.getList("ChunkData", NbtElement.COMPOUND_TYPE);
+        if (nbt.contains("ChunkData", Tag.TAG_LIST)) {
+            ListTag chunkDataList = nbt.getList("ChunkData", Tag.TAG_COMPOUND);
             for (int i = 0; i < chunkDataList.size(); i++) {
-                NbtCompound chunkNbt = chunkDataList.getCompound(i);
+                CompoundTag chunkNbt = chunkDataList.getCompound(i);
                 ChunkPos pos = new ChunkPos(chunkNbt.getLong("Pos"));
                 AetherChunkData data = AetherChunkData.fromNbt(chunkNbt.getCompound("Data"));
                 state.chunkData.put(pos, data);
@@ -101,10 +101,10 @@ public class AetherWorldState extends PersistentState {
         }
 
         // Load dead zones
-        if (nbt.contains("DeadZones", NbtElement.LIST_TYPE)) {
-            NbtList deadZoneList = nbt.getList("DeadZones", NbtElement.COMPOUND_TYPE);
+        if (nbt.contains("DeadZones", Tag.TAG_LIST)) {
+            ListTag deadZoneList = nbt.getList("DeadZones", Tag.TAG_COMPOUND);
             for (int i = 0; i < deadZoneList.size(); i++) {
-                NbtCompound deadZoneNbt = deadZoneList.getCompound(i);
+                CompoundTag deadZoneNbt = deadZoneList.getCompound(i);
                 ChunkPos pos = new ChunkPos(deadZoneNbt.getLong("Pos"));
                 DeadZoneData data = DeadZoneData.fromNbt(deadZoneNbt.getCompound("DeadZoneData"));
                 state.deadZones.put(pos, data);

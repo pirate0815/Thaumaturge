@@ -4,28 +4,26 @@ import dev.overgrown.aspectslib.AspectsLib;
 import dev.overgrown.aspectslib.spell.cost.SpellDuration;
 import dev.overgrown.aspectslib.spell.cost.SpellRange;
 import dev.overgrown.thaumaturge.spell.component.GauntletSpellEffect;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Vec3d;
-
 import java.util.Map;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Permutatio (Exchange) — Swap the caster and the target positions.
  */
 public class PermutatioEffect implements GauntletSpellEffect {
 
-    private static final Identifier ID = AspectsLib.identifier("permutatio");
+    private static final ResourceLocation ID = AspectsLib.identifier("permutatio");
 
     @Override
-    public Identifier getAspectId() {
+    public ResourceLocation getAspectId() {
         return ID;
     }
 
     @Override
-    public Map<Identifier, Integer> getAspectIntensities() {
+    public Map<ResourceLocation, Integer> getAspectIntensities() {
         return Map.of(ID, 5);
     }
 
@@ -44,21 +42,21 @@ public class PermutatioEffect implements GauntletSpellEffect {
         LivingEntity target = ctx.primaryLivingTarget();
         if (target == null) return false;
 
-        ServerPlayerEntity caster = ctx.caster();
-        Vec3d casterPos = caster.getPos();
-        Vec3d targetPos = target.getPos();
-        float casterYaw = caster.getYaw();
-        float casterPitch = caster.getPitch();
-        float targetYaw = target.getYaw();
-        float targetPitch = target.getPitch();
+        ServerPlayer caster = ctx.caster();
+        Vec3 casterPos = caster.position();
+        Vec3 targetPos = target.position();
+        float casterYaw = caster.getYRot();
+        float casterPitch = caster.getXRot();
+        float targetYaw = target.getYRot();
+        float targetPitch = target.getXRot();
 
         // Swap positions
-        caster.teleport(targetPos.x, targetPos.y, targetPos.z);
-        caster.setYaw(targetYaw);
-        caster.setPitch(targetPitch);
-        target.teleport(casterPos.x, casterPos.y, casterPos.z);
-        target.setYaw(casterYaw);
-        target.setPitch(casterPitch);
+        caster.teleportToWithTicket(targetPos.x, targetPos.y, targetPos.z);
+        caster.setYRot(targetYaw);
+        caster.setXRot(targetPitch);
+        target.teleportToWithTicket(casterPos.x, casterPos.y, casterPos.z);
+        target.setYRot(casterYaw);
+        target.setXRot(casterPitch);
 
         return true;
     }

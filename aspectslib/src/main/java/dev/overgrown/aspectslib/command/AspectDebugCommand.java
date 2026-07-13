@@ -8,214 +8,213 @@ import dev.overgrown.aspectslib.aspects.data.AspectData;
 import dev.overgrown.aspectslib.aspects.data.BiomeAspectModifier;
 import dev.overgrown.aspectslib.aspects.data.ModRegistries;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
-import net.minecraft.block.BlockState;
-import net.minecraft.command.CommandRegistryAccess;
-import net.minecraft.entity.Entity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.server.command.CommandManager;
-import net.minecraft.server.command.ServerCommandSource;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
 import java.util.Optional;
-
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.biome.Biome;
+import net.minecraft.commands.CommandBuildContext;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 public class AspectDebugCommand {
 
-    public static void register(CommandDispatcher<ServerCommandSource> dispatcher, CommandRegistryAccess registryAccess) {
-        dispatcher.register(CommandManager.literal("aspectdebug")
-                .requires(source -> source.hasPermissionLevel(2))
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext registryAccess) {
+        dispatcher.register(Commands.literal("aspectdebug")
+                .requires(source -> source.hasPermission(2))
                 .executes(AspectDebugCommand::showHeldItemAspects)
-                .then(CommandManager.literal("item")
+                .then(Commands.literal("item")
                         .executes(AspectDebugCommand::showHeldItemAspects))
-                .then(CommandManager.literal("entity")
+                .then(Commands.literal("entity")
                         .executes(AspectDebugCommand::showLookingAtEntity))
-                .then(CommandManager.literal("block")
+                .then(Commands.literal("block")
                         .executes(AspectDebugCommand::showLookingAtBlock))
-                .then(CommandManager.literal("biome")
+                .then(Commands.literal("biome")
                         .executes(AspectDebugCommand::showCurrentBiome)));
     }
 
-    private static int showHeldItemAspects(CommandContext<ServerCommandSource> context) {
-        ServerCommandSource source = context.getSource();
+    private static int showHeldItemAspects(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
 
-        if (!(source.getEntity() instanceof ServerPlayerEntity player)) {
-            source.sendError(Text.literal("This command can only be used by players"));
+        if (!(source.getEntity() instanceof ServerPlayer player)) {
+            source.sendFailure(Component.literal("This command can only be used by players"));
             return 0;
         }
 
-        ItemStack heldItem = player.getMainHandStack();
+        ItemStack heldItem = player.getMainHandItem();
         if (heldItem.isEmpty()) {
-            source.sendFeedback(() -> Text.literal("You're not holding any item"), false);
+            source.sendSuccess(() -> Component.literal("You're not holding any item"), false);
             return 0;
         }
 
         AspectData aspectData = AspectsAPI.getAspectData(heldItem);
 
         if (aspectData.isEmpty()) {
-            source.sendFeedback(() -> Text.literal("Item '" + heldItem.getItem().getName().getString() +
+            source.sendSuccess(() -> Component.literal("Item '" + heldItem.getItem().getDescription().getString() +
                     "' has no aspects"), false);
             return 0;
         }
 
-        source.sendFeedback(() -> Text.literal("Aspects for '" + heldItem.getItem().getName().getString() + "':"), false);
+        source.sendSuccess(() -> Component.literal("Aspects for '" + heldItem.getItem().getDescription().getString() + "':"), false);
 
-        for (Object2IntMap.Entry<Identifier> entry : aspectData.getMap().object2IntEntrySet()) {
-            Identifier aspectId = entry.getKey();
+        for (Object2IntMap.Entry<ResourceLocation> entry : aspectData.getMap().object2IntEntrySet()) {
+            ResourceLocation aspectId = entry.getKey();
             int amount = entry.getIntValue();
 
             Aspect aspect = ModRegistries.ASPECTS.get(aspectId);
             String aspectName = aspect != null ? aspect.name() : aspectId.toString();
 
-            source.sendFeedback(() -> Text.literal("  " + aspectName + ": " + amount), false);
+            source.sendSuccess(() -> Component.literal("  " + aspectName + ": " + amount), false);
         }
 
         return 1;
     }
 
-    private static int showLookingAtEntity(CommandContext<ServerCommandSource> context) {
-        ServerCommandSource source = context.getSource();
+    private static int showLookingAtEntity(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
 
-        if (!(source.getEntity() instanceof ServerPlayerEntity player)) {
-            source.sendError(Text.literal("This command can only be used by players"));
+        if (!(source.getEntity() instanceof ServerPlayer player)) {
+            source.sendFailure(Component.literal("This command can only be used by players"));
             return 0;
         }
 
         Entity targetEntity = getTargetedEntity(player, 20.0);
 
         if (targetEntity == null) {
-            source.sendFeedback(() -> Text.literal("You're not looking at any entity"), false);
+            source.sendSuccess(() -> Component.literal("You're not looking at any entity"), false);
             return 0;
         }
 
         Entity entity = targetEntity;
-        Identifier entityId = entity.getType().getRegistryEntry().registryKey().getValue();
+        ResourceLocation entityId = entity.getType().builtInRegistryHolder().key().location();
 
         AspectData aspectData = AspectsAPI.getEntityAspectData(entityId);
 
         if (aspectData.isEmpty()) {
-            source.sendFeedback(() -> Text.literal("Entity '" + entity.getType().getName().getString() +
+            source.sendSuccess(() -> Component.literal("Entity '" + entity.getType().getDescription().getString() +
                     "' has no aspects"), false);
             return 0;
         }
 
-        source.sendFeedback(() -> Text.literal("Aspects for entity '" + entity.getType().getName().getString() + "':"), false);
+        source.sendSuccess(() -> Component.literal("Aspects for entity '" + entity.getType().getDescription().getString() + "':"), false);
 
-        for (Object2IntMap.Entry<Identifier> entry : aspectData.getMap().object2IntEntrySet()) {
-            Identifier aspectId = entry.getKey();
+        for (Object2IntMap.Entry<ResourceLocation> entry : aspectData.getMap().object2IntEntrySet()) {
+            ResourceLocation aspectId = entry.getKey();
             int amount = entry.getIntValue();
 
             Aspect aspect = ModRegistries.ASPECTS.get(aspectId);
             String aspectName = aspect != null ? aspect.name() : aspectId.toString();
 
-            source.sendFeedback(() -> Text.literal("  " + aspectName + ": " + amount), false);
+            source.sendSuccess(() -> Component.literal("  " + aspectName + ": " + amount), false);
         }
 
         return 1;
     }
 
-    private static int showLookingAtBlock(CommandContext<ServerCommandSource> context) {
-        ServerCommandSource source = context.getSource();
+    private static int showLookingAtBlock(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
 
-        if (!(source.getEntity() instanceof ServerPlayerEntity player)) {
-            source.sendError(Text.literal("This command can only be used by players"));
+        if (!(source.getEntity() instanceof ServerPlayer player)) {
+            source.sendFailure(Component.literal("This command can only be used by players"));
             return 0;
         }
 
-        HitResult hitResult = player.raycast(20.0, 0.0f, false);
+        HitResult hitResult = player.pick(20.0, 0.0f, false);
 
         if (!(hitResult instanceof BlockHitResult blockHit)) {
-            source.sendFeedback(() -> Text.literal("You're not looking at any block"), false);
+            source.sendSuccess(() -> Component.literal("You're not looking at any block"), false);
             return 0;
         }
 
         BlockPos pos = blockHit.getBlockPos();
-        BlockState blockState = player.getWorld().getBlockState(pos);
-        Identifier blockId = blockState.getBlock().getRegistryEntry().registryKey().getValue();
+        BlockState blockState = player.level().getBlockState(pos);
+        ResourceLocation blockId = blockState.getBlock().builtInRegistryHolder().key().location();
 
         AspectData aspectData = AspectsAPI.getBlockAspectData(blockId);
 
         if (aspectData.isEmpty()) {
-            source.sendFeedback(() -> Text.literal("Block '" + blockState.getBlock().getName().getString() +
+            source.sendSuccess(() -> Component.literal("Block '" + blockState.getBlock().getName().getString() +
                     "' has no aspects"), false);
             return 0;
         }
 
-        source.sendFeedback(() -> Text.literal("Aspects for block '" + blockState.getBlock().getName().getString() + "':"), false);
+        source.sendSuccess(() -> Component.literal("Aspects for block '" + blockState.getBlock().getName().getString() + "':"), false);
 
-        for (Object2IntMap.Entry<Identifier> entry : aspectData.getMap().object2IntEntrySet()) {
-            Identifier aspectId = entry.getKey();
+        for (Object2IntMap.Entry<ResourceLocation> entry : aspectData.getMap().object2IntEntrySet()) {
+            ResourceLocation aspectId = entry.getKey();
             int amount = entry.getIntValue();
 
             Aspect aspect = ModRegistries.ASPECTS.get(aspectId);
             String aspectName = aspect != null ? aspect.name() : aspectId.toString();
 
-            source.sendFeedback(() -> Text.literal("  " + aspectName + ": " + amount), false);
+            source.sendSuccess(() -> Component.literal("  " + aspectName + ": " + amount), false);
         }
 
         return 1;
     }
 
-    private static int showCurrentBiome(CommandContext<ServerCommandSource> context) {
-        ServerCommandSource source = context.getSource();
+    private static int showCurrentBiome(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
 
-        if (!(source.getEntity() instanceof ServerPlayerEntity player)) {
-            source.sendError(Text.literal("This command can only be used by players"));
+        if (!(source.getEntity() instanceof ServerPlayer player)) {
+            source.sendFailure(Component.literal("This command can only be used by players"));
             return 0;
         }
 
-        BlockPos pos = player.getBlockPos();
-        RegistryKey<Biome> biomeKey = player.getWorld().getBiome(pos).getKey().orElse(null);
+        BlockPos pos = player.blockPosition();
+        ResourceKey<Biome> biomeKey = player.level().getBiome(pos).unwrapKey().orElse(null);
 
         if (biomeKey == null) {
-            source.sendFeedback(() -> Text.literal("Could not determine current biome"), false);
+            source.sendSuccess(() -> Component.literal("Could not determine current biome"), false);
             return 0;
         }
 
-        Identifier biomeId = biomeKey.getValue();
+        ResourceLocation biomeId = biomeKey.location();
         AspectData aspectData = BiomeAspectModifier.getCombinedBiomeAspects(biomeId);
 
         if (aspectData.isEmpty()) {
-            source.sendFeedback(() -> Text.literal("Biome '" + biomeKey.getValue().toString() +
+            source.sendSuccess(() -> Component.literal("Biome '" + biomeKey.location().toString() +
                     "' has no aspects"), false);
             return 0;
         }
 
-        source.sendFeedback(() -> Text.literal("Aspects for biome '" + biomeKey.getValue().toString() + "':"), false);
+        source.sendSuccess(() -> Component.literal("Aspects for biome '" + biomeKey.location().toString() + "':"), false);
 
-        for (Object2IntMap.Entry<Identifier> entry : aspectData.getMap().object2IntEntrySet()) {
-            Identifier aspectId = entry.getKey();
+        for (Object2IntMap.Entry<ResourceLocation> entry : aspectData.getMap().object2IntEntrySet()) {
+            ResourceLocation aspectId = entry.getKey();
             int amount = entry.getIntValue();
 
             Aspect aspect = ModRegistries.ASPECTS.get(aspectId);
             String aspectName = aspect != null ? aspect.name() : aspectId.toString();
 
-            source.sendFeedback(() -> Text.literal("  " + aspectName + ": " + amount), false);
+            source.sendSuccess(() -> Component.literal("  " + aspectName + ": " + amount), false);
         }
 
         return 1;
     }
 
-    private static Entity getTargetedEntity(ServerPlayerEntity player, double maxDistance) {
-        Vec3d eyePos = player.getEyePos();
-        Vec3d lookVec = player.getRotationVec(1.0f);
-        Vec3d endPos = eyePos.add(lookVec.multiply(maxDistance));
+    private static Entity getTargetedEntity(ServerPlayer player, double maxDistance) {
+        Vec3 eyePos = player.getEyePosition();
+        Vec3 lookVec = player.getViewVector(1.0f);
+        Vec3 endPos = eyePos.add(lookVec.scale(maxDistance));
 
-        Box searchBox = player.getBoundingBox().stretch(lookVec.multiply(maxDistance)).expand(1.0);
+        AABB searchBox = player.getBoundingBox().expandTowards(lookVec.scale(maxDistance)).inflate(1.0);
 
         double closestDistance = maxDistance;
         Entity closestEntity = null;
 
-        for (Entity entity : player.getWorld().getOtherEntities(player, searchBox)) {
-            Box entityBox = entity.getBoundingBox().expand(entity.getTargetingMargin());
-            Optional<Vec3d> hitPos = entityBox.raycast(eyePos, endPos);
+        for (Entity entity : player.level().getEntities(player, searchBox)) {
+            AABB entityBox = entity.getBoundingBox().inflate(entity.getPickRadius());
+            Optional<Vec3> hitPos = entityBox.clip(eyePos, endPos);
 
             if (hitPos.isPresent()) {
                 double distance = eyePos.distanceTo(hitPos.get());

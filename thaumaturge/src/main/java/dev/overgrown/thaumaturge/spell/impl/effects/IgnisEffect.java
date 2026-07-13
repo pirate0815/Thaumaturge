@@ -4,28 +4,27 @@ import dev.overgrown.aspectslib.AspectsLib;
 import dev.overgrown.aspectslib.spell.cost.SpellDuration;
 import dev.overgrown.aspectslib.spell.cost.SpellRange;
 import dev.overgrown.thaumaturge.spell.component.GauntletSpellEffect;
-import net.minecraft.block.AbstractFireBlock;
-import net.minecraft.block.BlockState;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-
 import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.block.BaseFireBlock;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Ignis (Fire) — Deals fire damage, sets targets on fire, can ignite blocks.
  */
 public class IgnisEffect implements GauntletSpellEffect {
 
-    private static final Identifier ID = AspectsLib.identifier("ignis");
+    private static final ResourceLocation ID = AspectsLib.identifier("ignis");
 
     @Override
-    public Identifier getAspectId() { return ID; }
+    public ResourceLocation getAspectId() { return ID; }
 
     @Override
-    public Map<Identifier, Integer> getAspectIntensities() {
+    public Map<ResourceLocation, Integer> getAspectIntensities() {
         return Map.of(ID, 5);
     }
 
@@ -47,8 +46,8 @@ public class IgnisEffect implements GauntletSpellEffect {
 
         for (Entity target : ctx.entityTargets()) {
             if (target instanceof LivingEntity living) {
-                living.damage(ctx.world().getDamageSources().onFire(), damage);
-                living.setOnFireFor(fireTicks / 20);
+                living.hurt(ctx.world().damageSources().onFire(), damage);
+                living.setSecondsOnFire(fireTicks / 20);
                 acted = true;
             }
         }
@@ -56,11 +55,11 @@ public class IgnisEffect implements GauntletSpellEffect {
         // Ignite the block the caster is aiming at if no entity targets hit
         if (!acted && ctx.hasBlockTargets()) {
             for (BlockPos target : ctx.blockTargets()) {
-                BlockPos above = target.up();
-                ServerWorld world = ctx.world();
-                if (world.isAir(above) && AbstractFireBlock.canPlaceAt(world, above, ctx.caster().getHorizontalFacing())) {
-                    BlockState fireState = AbstractFireBlock.getState(world, above);
-                    world.setBlockState(above, fireState);
+                BlockPos above = target.above();
+                ServerLevel world = ctx.world();
+                if (world.isEmptyBlock(above) && BaseFireBlock.canBePlacedAt(world, above, ctx.caster().getDirection())) {
+                    BlockState fireState = BaseFireBlock.getState(world, above);
+                    world.setBlockAndUpdate(above, fireState);
                     acted = true;
                     break;
                 }

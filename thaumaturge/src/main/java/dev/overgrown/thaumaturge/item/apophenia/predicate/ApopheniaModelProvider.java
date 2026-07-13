@@ -3,13 +3,13 @@ package dev.overgrown.thaumaturge.item.apophenia.predicate;
 import dev.overgrown.thaumaturge.Thaumaturge;
 import dev.overgrown.thaumaturge.integration.modonomicon.ModonomiconIntegration;
 import dev.overgrown.thaumaturge.item.apophenia.ApopheniaItem;
-import net.minecraft.client.item.ModelPredicateProviderRegistry;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.renderer.item.ItemProperties;
+import net.minecraft.resources.ResourceLocation;
 
 public class ApopheniaModelProvider {
     public static void register() {
-        ModelPredicateProviderRegistry.register(
-                new Identifier(Thaumaturge.MOD_ID, "open"),
+        ItemProperties.registerGeneric(
+                new ResourceLocation(Thaumaturge.MOD_ID, "open"),
                 (stack, world, entity, seed) -> {
                     // Use Modonomicon's open state if available, otherwise fall back to original behavior
                     if (ModonomiconIntegration.isModonomiconLoaded()) {
@@ -22,8 +22,8 @@ public class ApopheniaModelProvider {
 
         // Also register Modonomicon's open state property for compatibility
         if (ModonomiconIntegration.isModonomiconLoaded()) {
-            ModelPredicateProviderRegistry.register(
-                    new Identifier("modonomicon", "open_state"),
+            ItemProperties.registerGeneric(
+                    new ResourceLocation("modonomicon", "open_state"),
                     (stack, world, entity, seed) -> {
                         return ModonomiconIntegration.isBookOpen(stack) ? 1.0F : 0.0F;
                     }

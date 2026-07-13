@@ -21,25 +21,24 @@ import dev.overgrown.thaumaturge.spell.focal.SpellComponentDefinition;
 import dev.overgrown.thaumaturge.spell.focal.SpellComponentType;
 import dev.overgrown.thaumaturge.spell.focal.SpellNode;
 import dev.overgrown.thaumaturge.spell.input.ComboPattern;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
-
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Stateless helper that drives the full gauntlet cast pipeline.
@@ -65,49 +64,49 @@ public final class GauntletCastHelper {
 
     /** Main entry point */
     public static void tryFire(ItemStack gauntletStack,
-                               NbtList foci,
+                               ListTag foci,
                                ComboPattern pattern,
-                               ServerPlayerEntity player) {
+                               ServerPlayer player) {
 
         int slotIndex = pattern.getSlotIndex();
         Thaumaturge.LOGGER.info("[Gauntlet] tryFire: pattern={}, slotIndex={}, fociCount={}",
                 pattern, slotIndex, foci.size());
 
         if (slotIndex >= foci.size()) {
-            player.sendMessage(Text.translatable("gauntlet.thaumaturge.no_focus", slotIndex + 1), true);
+            player.displayClientMessage(Component.translatable("gauntlet.thaumaturge.no_focus", slotIndex + 1), true);
             return;
         }
 
         // 1. Deserialize focus
-        NbtCompound focusNbt = foci.getCompound(slotIndex);
-        ItemStack focusStack = ItemStack.fromNbt(focusNbt);
+        CompoundTag focusNbt = foci.getCompound(slotIndex);
+        ItemStack focusStack = ItemStack.of(focusNbt);
         if (!(focusStack.getItem() instanceof FocusItem focus)) {
-            player.sendMessage(Text.translatable("gauntlet.thaumaturge.invalid_focus"), true);
+            player.displayClientMessage(Component.translatable("gauntlet.thaumaturge.invalid_focus"), true);
             return;
         }
 
         String tier = focus.getTier();
-        Identifier aspectId = focus.getAspect(focusStack);
-        Identifier modId = focus.getModifier(focusStack);
+        ResourceLocation aspectId = focus.getAspect(focusStack);
+        ResourceLocation modId = focus.getModifier(focusStack);
 
         Thaumaturge.LOGGER.info("[Gauntlet] Focus: tier={}, aspect={}, modifier={}", tier, aspectId, modId);
 
         if (aspectId == null || aspectId.equals(Thaumaturge.identifier("null"))) {
-            player.sendMessage(Text.translatable("gauntlet.thaumaturge.no_aspect"), true);
+            player.displayClientMessage(Component.translatable("gauntlet.thaumaturge.no_aspect"), true);
             return;
         }
 
         // 2. Look up the effect
         Optional<GauntletSpellEffect> effectOpt = GauntletSpellEffectRegistry.get(aspectId);
         if (effectOpt.isEmpty()) {
-            player.sendMessage(Text.translatable("gauntlet.thaumaturge.no_effect", aspectId), true);
+            player.displayClientMessage(Component.translatable("gauntlet.thaumaturge.no_effect", aspectId), true);
             return;
         }
         GauntletSpellEffect effect = effectOpt.get();
-        ServerWorld world = (ServerWorld) player.getWorld();
+        ServerLevel world = (ServerLevel) player.level();
 
         // 3. Deserialize spell tree and compute complexity
-        NbtCompound stackNbt = focusStack.getNbt();
+        CompoundTag stackNbt = focusStack.getTag();
         SpellNode spellTree = null;
         int complexity = 0;
         if (stackNbt != null && stackNbt.contains("SpellTree")) {
@@ -121,25 +120,25 @@ public final class GauntletCastHelper {
         }
 
         // 4. Cooldown check
-        long now = world.getTime();
-        Long cooldownExpires = COOLDOWNS.get(player.getUuid());
+        long now = world.getGameTime();
+        Long cooldownExpires = COOLDOWNS.get(player.getUUID());
         if (cooldownExpires != null && now < cooldownExpires) {
             long remaining = cooldownExpires - now;
-            player.sendMessage(Text.translatable("gauntlet.thaumaturge.cooldown",
+            player.displayClientMessage(Component.translatable("gauntlet.thaumaturge.cooldown",
                     String.format("%.1f", remaining / 20.0)), true);
             return;
         }
 
         // 5. Dead-zone guard
-        ChunkPos chunkPos = new ChunkPos(player.getBlockPos());
+        ChunkPos chunkPos = new ChunkPos(player.blockPosition());
         if (AetherAPI.isDeadZone(world, chunkPos)) {
-            player.sendMessage(Text.translatable("spell.aspectslib.fail.dead_zone"), true);
+            player.displayClientMessage(Component.translatable("spell.aspectslib.fail.dead_zone"), true);
             return;
         }
 
         // 6. Unraveling hard-block (OPENING)
         if (UnravelingTracker.getStage(player) == UnravelingStage.OPENING) {
-            player.sendMessage(Text.translatable("gauntlet.thaumaturge.unraveling_blocked"), true);
+            player.displayClientMessage(Component.translatable("gauntlet.thaumaturge.unraveling_blocked"), true);
             return;
         }
 
@@ -181,7 +180,7 @@ public final class GauntletCastHelper {
 
         // 10. Build full SpellContext for Law validation
         GauntletSpellAdapter adapter = new GauntletSpellAdapter(effect);
-        Map<Identifier, Identifier> patternMap = new LinkedHashMap<>();
+        Map<ResourceLocation, ResourceLocation> patternMap = new LinkedHashMap<>();
         patternMap.put(aspectId, modId);
         SpellPattern spellPattern = new SpellPattern(tier, patternMap);
 
@@ -189,7 +188,7 @@ public final class GauntletCastHelper {
 
         SpellContext lawCtx = new SpellContext.Builder(world, player, adapter)
                 .conduit(gauntletStack)
-                .castOrigin(player.getEyePos())
+                .castOrigin(player.getEyePosition())
                 .pattern(spellPattern)
                 .modifiers(modifierList)
                 .metadata(metadata)
@@ -200,7 +199,7 @@ public final class GauntletCastHelper {
         if (lawReport.hasHardBlock()) {
             for (SpellLawValidator.Violation v : lawReport.hardViolations()) {
                 Thaumaturge.LOGGER.warn("[Gauntlet] Law violation: {} — {}", v.law(), v.message());
-                player.sendMessage(Text.literal(v.message()), true);
+                player.displayClientMessage(Component.literal(v.message()), true);
             }
             return;
         }
@@ -209,7 +208,7 @@ public final class GauntletCastHelper {
         // 12. Stability / misfire check
         double stability = metadata.getStability();
         if (stability < 1.0 && world.random.nextDouble() > stability) {
-            player.sendMessage(Text.translatable("spell.aspectslib.fail.misfire"), true);
+            player.displayClientMessage(Component.translatable("spell.aspectslib.fail.misfire"), true);
             Thaumaturge.LOGGER.info("[Gauntlet] Misfire! stability={}", stability);
             return;
         }
@@ -222,14 +221,14 @@ public final class GauntletCastHelper {
 
         if (!(player instanceof PersonalAetherPool pool) ||
                 pool.aspectslib$getPersonalAether() < personalDraw) {
-            player.sendMessage(Text.translatable("spell.aspectslib.fail.no_aether"), true);
+            player.displayClientMessage(Component.translatable("spell.aspectslib.fail.no_aether"), true);
             return;
         }
 
         pool.aspectslib$drawPersonalAether(personalDraw);
 
         if (ambientDraw > 0) {
-            AetherAPI.castSpell(world, player.getBlockPos(), AspectData.DEFAULT);
+            AetherAPI.castSpell(world, player.blockPosition(), AspectData.DEFAULT);
         }
 
         // 14. Modifier pre-execute hook
@@ -248,10 +247,10 @@ public final class GauntletCastHelper {
         } else {
             // Fallback: no spell tree, target self
             entityTargets = List.of(player);
-            blockTargets = List.of(player.getBlockPos());
+            blockTargets = List.of(player.blockPosition());
         }
 
-        List<Identifier> modifierIds = modId != null ? List.of(modId) : List.of();
+        List<ResourceLocation> modifierIds = modId != null ? List.of(modId) : List.of();
         double potency = metadata.getPotency();
 
         // Apply potency from spell tree parameters if available
@@ -262,7 +261,7 @@ public final class GauntletCastHelper {
         GauntletSpellEffect.GauntletCastContext castCtx = new GauntletSpellEffect.GauntletCastContext(
                 player,
                 world,
-                player.getEyePos(),
+                player.getEyePosition(),
                 entityTargets,
                 blockTargets,
                 tier,
@@ -288,7 +287,7 @@ public final class GauntletCastHelper {
 
         // 17. Set cooldown
         int cooldownTicks = computeCooldownTicks(complexity);
-        COOLDOWNS.put(player.getUuid(), now + cooldownTicks);
+        COOLDOWNS.put(player.getUUID(), now + cooldownTicks);
 
         // 18. Unraveling stress
         if (player instanceof PersonalAetherPool p2) {
@@ -310,8 +309,8 @@ public final class GauntletCastHelper {
      * if no medium is found (effect linked directly to root).
      */
     private static MediumTargetResult resolveTargetsFromTree(SpellNode root,
-                                                              ServerPlayerEntity player,
-                                                              ServerWorld world) {
+                                                              ServerPlayer player,
+                                                              ServerLevel world) {
         // Find the first medium in the tree (direct child of root)
         SpellNode mediumNode = null;
         for (SpellNode child : root.getChildren()) {
@@ -324,15 +323,15 @@ public final class GauntletCastHelper {
 
         // No medium, effect linked directly to root targets the caster
         if (mediumNode == null) {
-            return new MediumTargetResult(List.of(player), List.of(player.getBlockPos()));
+            return new MediumTargetResult(List.of(player), List.of(player.blockPosition()));
         }
 
         return resolveTargetsForMedium(mediumNode, player, world);
     }
 
     private static MediumTargetResult resolveTargetsForMedium(SpellNode mediumNode,
-                                                               ServerPlayerEntity player,
-                                                               ServerWorld world) {
+                                                               ServerPlayer player,
+                                                               ServerLevel world) {
         SpellComponentDefinition def = mediumNode.getDefinition();
         if (def == null) return new MediumTargetResult(List.of(), List.of());
 
@@ -360,23 +359,23 @@ public final class GauntletCastHelper {
         };
     }
 
-    private static MediumTargetResult resolveRaycastTargets(ServerPlayerEntity player,
-                                                             ServerWorld world,
+    private static MediumTargetResult resolveRaycastTargets(ServerPlayer player,
+                                                             ServerLevel world,
                                                              double range) {
-        Vec3d origin = player.getEyePos();
-        Vec3d look = player.getRotationVec(1.0f);
-        Vec3d end = origin.add(look.multiply(range));
-        Box sweep = player.getBoundingBox().stretch(look.multiply(range)).expand(1.0);
+        Vec3 origin = player.getEyePosition();
+        Vec3 look = player.getViewVector(1.0f);
+        Vec3 end = origin.add(look.scale(range));
+        AABB sweep = player.getBoundingBox().expandTowards(look.scale(range)).inflate(1.0);
 
         Entity best = null;
         double bestSq = range * range + 1;
 
-        for (Entity candidate : world.getOtherEntities(player, sweep,
+        for (Entity candidate : world.getEntities(player, sweep,
                 e -> e instanceof LivingEntity && e.isAlive())) {
-            Box expanded = candidate.getBoundingBox().expand(0.3);
-            var hit = expanded.raycast(origin, end);
+            AABB expanded = candidate.getBoundingBox().inflate(0.3);
+            var hit = expanded.clip(origin, end);
             if (hit.isPresent()) {
-                double dSq = origin.squaredDistanceTo(hit.get());
+                double dSq = origin.distanceToSqr(hit.get());
                 if (dSq < bestSq) {
                     bestSq = dSq;
                     best = candidate;
@@ -387,10 +386,10 @@ public final class GauntletCastHelper {
         List<Entity> entities = best != null ? List.of(best) : List.of();
 
         // Also get block target
-        BlockHitResult blockHit = world.raycast(new RaycastContext(
+        BlockHitResult blockHit = world.clip(new ClipContext(
                 origin, end,
-                RaycastContext.ShapeType.OUTLINE,
-                RaycastContext.FluidHandling.NONE,
+                ClipContext.Block.OUTLINE,
+                ClipContext.Fluid.NONE,
                 player));
         List<BlockPos> blocks = blockHit.getType() == HitResult.Type.BLOCK
                 ? List.of(blockHit.getBlockPos()) : List.of();
@@ -398,17 +397,17 @@ public final class GauntletCastHelper {
         return new MediumTargetResult(entities, blocks);
     }
 
-    private static MediumTargetResult resolveMineTargets(ServerPlayerEntity player,
-                                                          ServerWorld world,
+    private static MediumTargetResult resolveMineTargets(ServerPlayer player,
+                                                          ServerLevel world,
                                                           double range) {
-        Vec3d origin = player.getEyePos();
-        Vec3d look = player.getRotationVec(1.0f);
-        Vec3d end = origin.add(look.multiply(range));
+        Vec3 origin = player.getEyePosition();
+        Vec3 look = player.getViewVector(1.0f);
+        Vec3 end = origin.add(look.scale(range));
 
-        BlockHitResult hit = world.raycast(new RaycastContext(
+        BlockHitResult hit = world.clip(new ClipContext(
                 origin, end,
-                RaycastContext.ShapeType.OUTLINE,
-                RaycastContext.FluidHandling.NONE,
+                ClipContext.Block.OUTLINE,
+                ClipContext.Fluid.NONE,
                 player));
 
         if (hit.getType() == HitResult.Type.BLOCK) {
@@ -417,19 +416,19 @@ public final class GauntletCastHelper {
         return new MediumTargetResult(List.of(), List.of());
     }
 
-    private static MediumTargetResult resolveCloudTargets(ServerPlayerEntity player,
-                                                           ServerWorld world,
+    private static MediumTargetResult resolveCloudTargets(ServerPlayer player,
+                                                           ServerLevel world,
                                                            double range,
                                                            double radius) {
-        Vec3d origin = player.getEyePos();
-        Vec3d look = player.getRotationVec(1.0f);
-        Vec3d center = origin.add(look.multiply(range));
-        Box box = Box.of(center, radius * 2, radius * 2, radius * 2);
+        Vec3 origin = player.getEyePosition();
+        Vec3 look = player.getViewVector(1.0f);
+        Vec3 center = origin.add(look.scale(range));
+        AABB box = AABB.ofSize(center, radius * 2, radius * 2, radius * 2);
 
         List<Entity> found = new ArrayList<>();
-        for (Entity e : world.getOtherEntities(player, box,
+        for (Entity e : world.getEntities(player, box,
                 candidate -> candidate instanceof LivingEntity && candidate.isAlive())) {
-            if (e.getPos().squaredDistanceTo(center) <= radius * radius) {
+            if (e.position().distanceToSqr(center) <= radius * radius) {
                 found.add(e);
             }
         }
@@ -458,7 +457,7 @@ public final class GauntletCastHelper {
     }
 
     /** Helpers */
-    private static double computeAmbientFraction(ServerWorld world, ChunkPos chunkPos) {
+    private static double computeAmbientFraction(ServerLevel world, ChunkPos chunkPos) {
         var chunkData = AetherManager.getAetherData(world, chunkPos);
         double cur = 0, max = 0;
         for (var id : chunkData.getAspectIds()) {
@@ -468,8 +467,8 @@ public final class GauntletCastHelper {
         return max > 0 ? Math.min(1.0, cur / max) : 0.0;
     }
 
-    private static boolean isAtLeyNode(ServerWorld world, ServerPlayerEntity player) {
-        var chunkData = AetherManager.getAetherData(world, new ChunkPos(player.getBlockPos()));
-        return chunkData.getCurrentAether(new Identifier("aspectslib", "auram")) >= 200;
+    private static boolean isAtLeyNode(ServerLevel world, ServerPlayer player) {
+        var chunkData = AetherManager.getAetherData(world, new ChunkPos(player.blockPosition()));
+        return chunkData.getCurrentAether(new ResourceLocation("aspectslib", "auram")) >= 200;
     }
 }

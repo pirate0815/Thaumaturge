@@ -3,25 +3,24 @@ package dev.overgrown.aspectslib.spell.conduit;
 import dev.overgrown.aspectslib.spell.SpellContext;
 import dev.overgrown.aspectslib.spell.modifier.ModifierRegistry;
 import dev.overgrown.aspectslib.spell.modifier.SpellModifier;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.nbt.NbtString;
-import net.minecraft.util.Identifier;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 public class ConduitItem extends Item implements IConduit {
 
     private static final String KEY_SPELL_ID  = "SpellId";
     private static final String KEY_MODIFIERS = "Modifiers";
 
-    public ConduitItem(Settings settings) {
+    public ConduitItem(Properties settings) {
         super(settings);
     }
 
@@ -31,25 +30,25 @@ public class ConduitItem extends Item implements IConduit {
     }
 
     @Override
-    public Identifier getStoredSpellId(ItemStack stack) {
-        NbtCompound nbt = stack.getNbt();
-        if (nbt != null && nbt.contains(KEY_SPELL_ID, NbtElement.STRING_TYPE)) {
-            return Identifier.tryParse(nbt.getString(KEY_SPELL_ID));
+    public ResourceLocation getStoredSpellId(ItemStack stack) {
+        CompoundTag nbt = stack.getTag();
+        if (nbt != null && nbt.contains(KEY_SPELL_ID, Tag.TAG_STRING)) {
+            return ResourceLocation.tryParse(nbt.getString(KEY_SPELL_ID));
         }
         return null;
     }
 
     @Override
     public List<SpellModifier> getStoredModifiers(ItemStack stack) {
-        NbtCompound nbt = stack.getNbt();
-        if (nbt == null || !nbt.contains(KEY_MODIFIERS, NbtElement.LIST_TYPE)) {
+        CompoundTag nbt = stack.getTag();
+        if (nbt == null || !nbt.contains(KEY_MODIFIERS, Tag.TAG_LIST)) {
             return Collections.emptyList();
         }
 
-        NbtList list = nbt.getList(KEY_MODIFIERS, NbtElement.STRING_TYPE);
+        ListTag list = nbt.getList(KEY_MODIFIERS, Tag.TAG_STRING);
         List<SpellModifier> modifiers = new ArrayList<>(list.size());
         for (int i = 0; i < list.size(); i++) {
-            Identifier id = Identifier.tryParse(list.getString(i));
+            ResourceLocation id = ResourceLocation.tryParse(list.getString(i));
             if (id != null) {
                 // FIX: use ModifierRegistry.get() directly and add if not null
                 SpellModifier mod = ModifierRegistry.get(id);
@@ -64,32 +63,32 @@ public class ConduitItem extends Item implements IConduit {
     @Override
     public void onSpellCast(ItemStack stack, SpellContext ctx) {}
 
-    public static void setSpellId(ItemStack stack, Identifier spellId) {
-        stack.getOrCreateNbt().putString(KEY_SPELL_ID, spellId.toString());
+    public static void setSpellId(ItemStack stack, ResourceLocation spellId) {
+        stack.getOrCreateTag().putString(KEY_SPELL_ID, spellId.toString());
     }
 
     public static void clearSpell(ItemStack stack) {
-        NbtCompound nbt = stack.getNbt();
+        CompoundTag nbt = stack.getTag();
         if (nbt != null) nbt.remove(KEY_SPELL_ID);
     }
 
-    public static void setModifiers(ItemStack stack, List<Identifier> modifierIds) {
-        NbtList list = new NbtList();
-        modifierIds.forEach(id -> list.add(NbtString.of(id.toString())));
-        stack.getOrCreateNbt().put(KEY_MODIFIERS, list);
+    public static void setModifiers(ItemStack stack, List<ResourceLocation> modifierIds) {
+        ListTag list = new ListTag();
+        modifierIds.forEach(id -> list.add(StringTag.valueOf(id.toString())));
+        stack.getOrCreateTag().put(KEY_MODIFIERS, list);
     }
 
-    public static void addModifier(ItemStack stack, Identifier modifierId) {
-        NbtCompound nbt = stack.getOrCreateNbt();
-        NbtList list = nbt.contains(KEY_MODIFIERS, NbtElement.LIST_TYPE)
-                ? nbt.getList(KEY_MODIFIERS, NbtElement.STRING_TYPE)
-                : new NbtList();
-        list.add(NbtString.of(modifierId.toString()));
+    public static void addModifier(ItemStack stack, ResourceLocation modifierId) {
+        CompoundTag nbt = stack.getOrCreateTag();
+        ListTag list = nbt.contains(KEY_MODIFIERS, Tag.TAG_LIST)
+                ? nbt.getList(KEY_MODIFIERS, Tag.TAG_STRING)
+                : new ListTag();
+        list.add(StringTag.valueOf(modifierId.toString()));
         nbt.put(KEY_MODIFIERS, list);
     }
 
     public static void clearModifiers(ItemStack stack) {
-        NbtCompound nbt = stack.getNbt();
+        CompoundTag nbt = stack.getTag();
         if (nbt != null) nbt.remove(KEY_MODIFIERS);
     }
 }

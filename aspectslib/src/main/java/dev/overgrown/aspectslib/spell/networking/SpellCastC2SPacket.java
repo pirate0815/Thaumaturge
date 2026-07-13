@@ -2,8 +2,8 @@ package dev.overgrown.aspectslib.spell.networking;
 
 import dev.overgrown.aspectslib.AspectsLib;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.util.Identifier;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Client-to-server packet sent when a player triggers a spell cast via their
@@ -22,7 +22,7 @@ import net.minecraft.util.Identifier;
  */
 public final class SpellCastC2SPacket {
 
-    public static final Identifier ID = AspectsLib.identifier("spell_cast");
+    public static final ResourceLocation ID = AspectsLib.identifier("spell_cast");
 
     // ------------------------------------------------------------------ //
     // Cast mode                                                            //
@@ -58,20 +58,20 @@ public final class SpellCastC2SPacket {
     // Serialisation                                                        //
     // ------------------------------------------------------------------ //
 
-    public static SpellCastC2SPacket read(PacketByteBuf buf) {
-        CastMode mode = buf.readEnumConstant(CastMode.class);
+    public static SpellCastC2SPacket read(FriendlyByteBuf buf) {
+        CastMode mode = buf.readEnum(CastMode.class);
         int hand      = buf.readByte();
         return new SpellCastC2SPacket(mode, hand);
     }
 
-    public void write(PacketByteBuf buf) {
-        buf.writeEnumConstant(mode);
+    public void write(FriendlyByteBuf buf) {
+        buf.writeEnum(mode);
         buf.writeByte(hand);
     }
 
     /** Helper: builds the ready-to-send buffer for this packet. */
-    public PacketByteBuf toBuffer() {
-        PacketByteBuf buf = PacketByteBufs.create();
+    public FriendlyByteBuf toBuffer() {
+        FriendlyByteBuf buf = PacketByteBufs.create();
         write(buf);
         return buf;
     }

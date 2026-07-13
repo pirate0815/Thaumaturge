@@ -1,81 +1,81 @@
 package dev.overgrown.thaumaturge.block.pedestal;
 
 import dev.overgrown.thaumaturge.registry.ModBlocks;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.inventory.Inventories;
-import net.minecraft.inventory.SimpleInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
-import net.minecraft.util.collection.DefaultedList;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.NonNullList;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 
 public class PedestalBlockEntity extends BlockEntity {
     public PedestalBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlocks.PEDESTAL_BE, pos, state);
     }
 
-    private final SimpleInventory inventory = new SimpleInventory(1) {
+    private final SimpleContainer inventory = new SimpleContainer(1) {
         @Override
-        public void setStack(int slot, ItemStack stack) {
-            super.setStack(slot, stack);
-            PedestalBlockEntity.this.markDirty();
+        public void setItem(int slot, ItemStack stack) {
+            super.setItem(slot, stack);
+            PedestalBlockEntity.this.setChanged();
         }
 
         @Override
-        public int getMaxCountPerStack() {
+        public int getMaxStackSize() {
             return 1;
         }
     };
 
     public ItemStack getItem() {
-        return inventory.getStack(0);
+        return inventory.getItem(0);
     }
 
     public void setItem(ItemStack stack){
-        inventory.setStack(0, stack);
+        inventory.setItem(0, stack);
     }
 
     @Override
-    public void readNbt(NbtCompound nbt) {
-        super.readNbt(nbt);
-        Inventories.readNbt(nbt, this.inventory.stacks);
+    public void load(CompoundTag nbt) {
+        super.load(nbt);
+        ContainerHelper.loadAllItems(nbt, this.inventory.items);
     }
 
     @Override
-    public NbtCompound toInitialChunkDataNbt() {
-        return createNbt();
+    public CompoundTag getUpdateTag() {
+        return saveWithoutMetadata();
     }
 
     @Override
-    public void markDirty() {
-        super.markDirty();
-        if (world != null) {
-            world.updateListeners(pos, getCachedState(), getCachedState(), 3);
+    public void setChanged() {
+        super.setChanged();
+        if (level != null) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
         }
     }
 
     @Override
-    public BlockEntityUpdateS2CPacket toUpdatePacket() {
-        return BlockEntityUpdateS2CPacket.create(this);
+    public ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
     }
 
     @Override
-    protected void writeNbt(NbtCompound nbt) {
-        super.writeNbt(nbt);
-        writeNbt(nbt, this.inventory.stacks);
+    protected void saveAdditional(CompoundTag nbt) {
+        super.saveAdditional(nbt);
+        writeNbt(nbt, this.inventory.items);
     }
 
-    public static void writeNbt(NbtCompound nbt, DefaultedList<ItemStack> stacks) {
-        NbtList nbtList = new NbtList();
+    public static void writeNbt(CompoundTag nbt, NonNullList<ItemStack> stacks) {
+        ListTag nbtList = new ListTag();
 
         for (int i = 0; i < stacks.size(); i++) {
             ItemStack itemStack = stacks.get(i);
-            NbtCompound nbtCompound = new NbtCompound();
+            CompoundTag nbtCompound = new CompoundTag();
             nbtCompound.putByte("Slot", (byte)i);
-            itemStack.writeNbt(nbtCompound);
+            itemStack.save(nbtCompound);
             nbtList.add(nbtCompound);
         }
         nbt.put("Items", nbtList);

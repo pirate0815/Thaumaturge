@@ -1,11 +1,10 @@
 package dev.overgrown.aspectslib.spell;
 
-import net.minecraft.nbt.NbtCompound;
-
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import net.minecraft.nbt.CompoundTag;
 
 /**
  * {@code SpellMetadata} is a flexible, map-backed container for every numeric
@@ -119,15 +118,15 @@ public class SpellMetadata {
     public int    getCooldown()    { return (int) get(COOLDOWN,   13.0); }
 
     // NBT serialization
-    public NbtCompound toNbt() {
-        NbtCompound nbt = new NbtCompound();
+    public CompoundTag toNbt() {
+        CompoundTag nbt = new CompoundTag();
         stats.forEach(nbt::putDouble);
         return nbt;
     }
 
-    public static SpellMetadata fromNbt(NbtCompound nbt) {
+    public static SpellMetadata fromNbt(CompoundTag nbt) {
         Builder b = new Builder();
-        for (String key : nbt.getKeys()) {
+        for (String key : nbt.getAllKeys()) {
             b.set(key, nbt.getDouble(key));
         }
         return b.build();

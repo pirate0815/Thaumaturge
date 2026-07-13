@@ -8,12 +8,11 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.aspectslib.resonance.ResonanceCalculator;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.util.Identifier;
-
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
@@ -40,12 +39,12 @@ public class AspectData {
     public static final AspectData DEFAULT = new AspectData(new Object2IntOpenHashMap<>());
 
     // Codec for serialization and deserialization
-    private static Codec<Object2IntOpenHashMap<Identifier>> getInlineCodec() {
-        return Codec.unboundedMap(Identifier.CODEC, Codec.INT)
+    private static Codec<Object2IntOpenHashMap<ResourceLocation>> getInlineCodec() {
+        return Codec.unboundedMap(ResourceLocation.CODEC, Codec.INT)
                 .xmap(Object2IntOpenHashMap::new, Function.identity());
     }
 
-    public AspectData(Map<Identifier, Integer> aspects) {
+    public AspectData(Map<ResourceLocation, Integer> aspects) {
         this.aspects = new Object2IntOpenHashMap<>();
         this.aspects.putAll(aspects);
     }
@@ -64,10 +63,10 @@ public class AspectData {
     );
 
     // Internal storage for aspects and their levels - now uses Identifier instead of RegistryEntry
-    private final Object2IntOpenHashMap<Identifier> aspects;
+    private final Object2IntOpenHashMap<ResourceLocation> aspects;
 
     // Constructor
-    public AspectData(Object2IntOpenHashMap<Identifier> aspects) {
+    public AspectData(Object2IntOpenHashMap<ResourceLocation> aspects) {
         this.aspects = aspects;
     }
 
@@ -77,7 +76,7 @@ public class AspectData {
      * @param aspectId The aspect identifier to query.
      * @return The level of the aspect, or 0 if not present.
      */
-    public int getLevel(Identifier aspectId) {
+    public int getLevel(ResourceLocation aspectId) {
         return this.aspects.getInt(aspectId);
     }
 
@@ -88,7 +87,7 @@ public class AspectData {
      * @return The level of the aspect, or 0 if not present.
      */
     public int getLevelByName(String aspectName) {
-        Identifier aspectId = AspectManager.NAME_TO_ID.get(aspectName);
+        ResourceLocation aspectId = AspectManager.NAME_TO_ID.get(aspectName);
         return aspectId != null ? this.aspects.getInt(aspectId) : 0;
     }
 
@@ -97,7 +96,7 @@ public class AspectData {
      *
      * @return An unmodifiable set of aspect identifiers.
      */
-    public Set<Identifier> getAspectIds() {
+    public Set<ResourceLocation> getAspectIds() {
         return Collections.unmodifiableSet(this.aspects.keySet());
     }
 
@@ -106,7 +105,7 @@ public class AspectData {
      *
      * @return A map of aspect identifiers to their levels.
      */
-    public Object2IntOpenHashMap<Identifier> getMap() {
+    public Object2IntOpenHashMap<ResourceLocation> getMap() {
         return this.aspects;
     }
 
@@ -146,7 +145,7 @@ public class AspectData {
      * Adds aspects from another AspectData to this one.
      */
     public AspectData addAspect(AspectData aspectData) {
-        for (Object2IntMap.Entry<Identifier> aspectIntegerEntry : aspectData.aspects.object2IntEntrySet()) {
+        for (Object2IntMap.Entry<ResourceLocation> aspectIntegerEntry : aspectData.aspects.object2IntEntrySet()) {
             this.aspects.put(aspectIntegerEntry.getKey(), this.aspects.getOrDefault(aspectIntegerEntry.getKey(), 0) + aspectIntegerEntry.getIntValue());
         }
         return this;
@@ -155,8 +154,8 @@ public class AspectData {
     /**
      * Writes this AspectData to NBT
      */
-    public NbtCompound toNbt() {
-        NbtCompound nbt = new NbtCompound();
+    public CompoundTag toNbt() {
+        CompoundTag nbt = new CompoundTag();
         CODEC.encodeStart(NbtOps.INSTANCE, this)
                 .resultOrPartial(AspectsLib.LOGGER::error)
                 .ifPresent(element -> nbt.put("AspectData", element));
@@ -166,8 +165,8 @@ public class AspectData {
     /**
      * Reads AspectData from NBT
      */
-    public static AspectData fromNbt(NbtCompound nbt) {
-        if (nbt.contains("AspectData", NbtElement.COMPOUND_TYPE)) {
+    public static AspectData fromNbt(CompoundTag nbt) {
+        if (nbt.contains("AspectData", Tag.TAG_COMPOUND)) {
             return CODEC.parse(NbtOps.INSTANCE, nbt.get("AspectData"))
                     .resultOrPartial(AspectsLib.LOGGER::error)
                     .orElse(DEFAULT);
@@ -178,10 +177,10 @@ public class AspectData {
     /**
      * Writes this AspectData to a packet buffer for network sync
      */
-    public void toPacket(PacketByteBuf buf) {
+    public void toPacket(FriendlyByteBuf buf) {
         buf.writeVarInt(aspects.size());
-        for (Object2IntMap.Entry<Identifier> entry : aspects.object2IntEntrySet()) {
-            buf.writeIdentifier(entry.getKey());
+        for (Object2IntMap.Entry<ResourceLocation> entry : aspects.object2IntEntrySet()) {
+            buf.writeResourceLocation(entry.getKey());
             buf.writeVarInt(entry.getIntValue());
         }
     }
@@ -189,11 +188,11 @@ public class AspectData {
     /**
      * Reads AspectData from a packet buffer
      */
-    public static AspectData fromPacket(PacketByteBuf buf) {
+    public static AspectData fromPacket(FriendlyByteBuf buf) {
         int size = buf.readVarInt();
-        Object2IntOpenHashMap<Identifier> aspects = new Object2IntOpenHashMap<>();
+        Object2IntOpenHashMap<ResourceLocation> aspects = new Object2IntOpenHashMap<>();
         for (int i = 0; i < size; i++) {
-            Identifier aspectId = buf.readIdentifier();
+            ResourceLocation aspectId = buf.readResourceLocation();
             int amount = buf.readVarInt();
             aspects.put(aspectId, amount);
         }
@@ -204,7 +203,7 @@ public class AspectData {
      * Builder class for creating `AspectData` instances.
      */
     public static class Builder {
-        private final Object2IntOpenHashMap<Identifier> aspects = new Object2IntOpenHashMap<>();
+        private final Object2IntOpenHashMap<ResourceLocation> aspects = new Object2IntOpenHashMap<>();
 
         public Builder(AspectData data) {
             this.aspects.putAll(data.aspects);
@@ -216,7 +215,7 @@ public class AspectData {
          * @param aspectId The aspect identifier to set.
          * @param level  The level to set.
          */
-        public void set(Identifier aspectId, int level) {
+        public void set(ResourceLocation aspectId, int level) {
             if (level <= 0) {
                 this.aspects.removeInt(aspectId);
             } else {
@@ -231,7 +230,7 @@ public class AspectData {
          * @param level  The level to set.
          */
         public void setByName(String aspectName, int level) {
-            Identifier aspectId = AspectManager.NAME_TO_ID.get(aspectName);
+            ResourceLocation aspectId = AspectManager.NAME_TO_ID.get(aspectName);
             if (aspectId != null) {
                 set(aspectId, level);
             }
@@ -243,7 +242,7 @@ public class AspectData {
          * @param aspectId The aspect identifier to add.
          * @param level  The level to add.
          */
-        public void add(Identifier aspectId, int level) {
+        public void add(ResourceLocation aspectId, int level) {
             if (level == 0) {
                 return;
             }
@@ -262,7 +261,7 @@ public class AspectData {
          * @param level  The level to add.
          */
         public void addByName(String aspectName, int level) {
-            Identifier aspectId = AspectManager.NAME_TO_ID.get(aspectName);
+            ResourceLocation aspectId = AspectManager.NAME_TO_ID.get(aspectName);
             if (aspectId != null) {
                 add(aspectId, level);
             }
@@ -273,7 +272,7 @@ public class AspectData {
          *
          * @param predicate The predicate to test.
          */
-        public void remove(Predicate<Identifier> predicate) {
+        public void remove(Predicate<ResourceLocation> predicate) {
             this.aspects.keySet().removeIf(predicate);
         }
 
@@ -292,7 +291,7 @@ public class AspectData {
      */
     public double calculateTotalRU() {
         double total = 0;
-        for (Object2IntMap.Entry<Identifier> entry : aspects.object2IntEntrySet()) {
+        for (Object2IntMap.Entry<ResourceLocation> entry : aspects.object2IntEntrySet()) {
             total += entry.getIntValue();
         }
         return total;

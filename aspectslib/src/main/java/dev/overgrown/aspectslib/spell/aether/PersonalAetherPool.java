@@ -1,7 +1,7 @@
 package dev.overgrown.aspectslib.spell.aether;
 
 /**
- * Per-entity Aether pool interface, injected onto {@link net.minecraft.entity.LivingEntity}
+ * Per-entity Aether pool interface, injected onto {@link net.minecraft.world.entity.LivingEntity}
  * via {@link dev.overgrown.aspectslib.mixin.spell.LivingEntityAetherMixin}.
  *
  * <h3>Pool model</h3>

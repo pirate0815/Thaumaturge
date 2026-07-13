@@ -5,69 +5,69 @@ import dev.overgrown.thaumaturge.block.alchemical_furnace.AlchemicalFurnaceBlock
 import dev.overgrown.thaumaturge.registry.ModItems;
 import dev.overgrown.thaumaturge.registry.ModScreens;
 import net.fabricmc.fabric.api.registry.FuelRegistry;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.inventory.Inventory;
-import net.minecraft.inventory.SimpleInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.ArrayPropertyDelegate;
-import net.minecraft.screen.PropertyDelegate;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.Slot;
+import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.inventory.SimpleContainerData;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 
-public class AlchemicalFurnaceScreenHandler extends ScreenHandler {
+public class AlchemicalFurnaceScreenHandler extends AbstractContainerMenu {
 
     private static class FuelSlot extends Slot {
-        public FuelSlot(Inventory inventory, int index, int x, int y) {
+        public FuelSlot(Container inventory, int index, int x, int y) {
             super(inventory, index, x, y);
         }
         @Override
-        public boolean canInsert(ItemStack stack) {
+        public boolean mayPlace(ItemStack stack) {
             Integer fuel = FuelRegistry.INSTANCE.get(stack.getItem());
-            return fuel != null && super.canInsert(stack);
+            return fuel != null && super.mayPlace(stack);
         }
     }
 
     private static class OutputSlot extends Slot {
 
-        public OutputSlot(Inventory inventory, int index, int x, int y) {
+        public OutputSlot(Container inventory, int index, int x, int y) {
             super(inventory, index, x, y);
         }
 
         @Override
-        public boolean canInsert(ItemStack stack) {
+        public boolean mayPlace(ItemStack stack) {
             return false;
         }
     }
 
     private static class InputSLot extends Slot {
 
-        public InputSLot(Inventory inventory, int index, int x, int y) {
+        public InputSLot(Container inventory, int index, int x, int y) {
             super(inventory, index, x, y);
         }
 
         @Override
-        public boolean canInsert(ItemStack stack) {
+        public boolean mayPlace(ItemStack stack) {
             boolean hasAspects = !AspectsAPI.getItemAspectData(stack.getItem()).isEmpty() || stack.getItem().equals(ModItems.ALCHEMICAL_SLUDGE_BOTTLE);
-            return hasAspects && super.canInsert(stack);
+            return hasAspects && super.mayPlace(stack);
         }
     }
 
-    private final Inventory inventory;
-    private final PropertyDelegate propertyDelegate;
+    private final Container inventory;
+    private final ContainerData propertyDelegate;
     private final Slot inputSlot;
     private final Slot fuelSlot;
 
 
     // Server Constructor
-    public AlchemicalFurnaceScreenHandler (int syncId, PlayerInventory playerInventory, Inventory inventory, PropertyDelegate delegate) {
+    public AlchemicalFurnaceScreenHandler (int syncId, Inventory playerInventory, Container inventory, ContainerData delegate) {
         super(ModScreens.ALCHEMICAL_FURNACE_SCREEN_HANDLER, syncId);
-        checkSize(inventory, 3);
+        checkContainerSize(inventory, 3);
         this.inventory = inventory;
         this.propertyDelegate = delegate;
 
-        inventory.onOpen(playerInventory.player);
-        this.addProperties(propertyDelegate);
+        inventory.startOpen(playerInventory.player);
+        this.addDataSlots(propertyDelegate);
 
         // XY Cords are those for the container gui image
 
@@ -92,41 +92,41 @@ public class AlchemicalFurnaceScreenHandler extends ScreenHandler {
     }
 
     // Client Constructor
-    public AlchemicalFurnaceScreenHandler(int syncId, PlayerInventory playerInventory) {
-        this(syncId, playerInventory, new SimpleInventory(3), new ArrayPropertyDelegate(5));
+    public AlchemicalFurnaceScreenHandler(int syncId, Inventory playerInventory) {
+        this(syncId, playerInventory, new SimpleContainer(3), new SimpleContainerData(5));
     }
 
     @Override
-    public ItemStack quickMove(PlayerEntity player, int slot) {
+    public ItemStack quickMoveStack(Player player, int slot) {
         ItemStack newStack = ItemStack.EMPTY;
         Slot sourceSlot = this.slots.get(slot);
-        if (sourceSlot.hasStack()) {
-            ItemStack oldStack = sourceSlot.getStack();
+        if (sourceSlot.hasItem()) {
+            ItemStack oldStack = sourceSlot.getItem();
             ItemStack oldStackCopy = oldStack.copy();
 
             // Case: Shifting items back to player inventory
-            if (sourceSlot.inventory == this.inventory) {
+            if (sourceSlot.container == this.inventory) {
                 // Try to insert the stack into the player inventory
-                if(!this.insertItem(oldStack, 3, 39, true)) {
+                if(!this.moveItemStackTo(oldStack, 3, 39, true)) {
                     return ItemStack.EMPTY; // All Items Inserted, direct return
                 }
-                sourceSlot.onQuickTransfer(oldStack, oldStackCopy);
+                sourceSlot.onQuickCraft(oldStack, oldStackCopy);
             }
             // Case: Shifting Items into the furnace inventory
             else {
-                if (this.inputSlot.canInsert(oldStack)) {
-                    this.inputSlot.insertStack(oldStack);
+                if (this.inputSlot.mayPlace(oldStack)) {
+                    this.inputSlot.safeInsert(oldStack);
                 }
-                if(this.fuelSlot.canInsert(oldStack)) {
-                    this.fuelSlot.insertStack(oldStack);
+                if(this.fuelSlot.mayPlace(oldStack)) {
+                    this.fuelSlot.safeInsert(oldStack);
                 }
 
             }
 
             if (oldStack.isEmpty()) {
-                sourceSlot.setStack(ItemStack.EMPTY);
+                sourceSlot.setByPlayer(ItemStack.EMPTY);
             } else {
-                sourceSlot.markDirty();
+                sourceSlot.setChanged();
             }
         }
 
@@ -134,8 +134,8 @@ public class AlchemicalFurnaceScreenHandler extends ScreenHandler {
     }
 
     @Override
-    public boolean canUse(PlayerEntity player) {
-        return this.inventory.canPlayerUse(player);
+    public boolean stillValid(Player player) {
+        return this.inventory.stillValid(player);
     }
 
     public int getFuelBurnTime() {

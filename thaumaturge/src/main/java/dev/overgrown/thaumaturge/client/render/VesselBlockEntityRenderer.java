@@ -1,20 +1,20 @@
 package dev.overgrown.thaumaturge.client.render;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.overgrown.thaumaturge.block.vessel.VesselBlock;
 import dev.overgrown.thaumaturge.block.vessel.VesselBlockEntity;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.color.world.BiomeColors;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.block.entity.BlockEntityRenderer;
-import net.minecraft.client.render.block.entity.BlockEntityRendererFactory;
-import net.minecraft.client.texture.Sprite;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.BiomeColors;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import org.joml.Matrix4f;
 
 @Environment(EnvType.CLIENT)
@@ -26,26 +26,26 @@ public class VesselBlockEntityRenderer implements BlockEntityRenderer<VesselBloc
     private static final float Y_STEP = 4f / 16f;
 
 
-    private static final Sprite waterSprite = MinecraftClient.getInstance().getBlockRenderManager().getModels().getModelParticleSprite(Blocks.WATER.getDefaultState());
+    private static final TextureAtlasSprite waterSprite = Minecraft.getInstance().getBlockRenderer().getBlockModelShaper().getParticleIcon(Blocks.WATER.defaultBlockState());
 
 
 
-    public VesselBlockEntityRenderer(BlockEntityRendererFactory.Context context) {
+    public VesselBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
     }
 
 
     @Override
-    public void render(VesselBlockEntity entity, float tickDelta, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay) {
+    public void render(VesselBlockEntity entity, float tickDelta, PoseStack matrices, MultiBufferSource vertexConsumers, int light, int overlay) {
         if (entity == null ) {return;}
-        int water_height = entity.getCachedState().get(VesselBlock.WATER_LEVEL);
+        int water_height = entity.getBlockState().getValue(VesselBlock.WATER_LEVEL);
         if (water_height == 0) {return;}
-        World world = entity.getWorld();
+        Level world = entity.getLevel();
         if (world == null) {return;}
         int sludgeAmount = entity.getSludgeAmount();
 
         float endY = FLOOR_Y + water_height * Y_STEP;
 
-        int waterColor = BiomeColors.getWaterColor(world, entity.getPos());
+        int waterColor = BiomeColors.getAverageWaterColor(world, entity.getBlockPos());
         float share = Math.min(sludgeAmount / ((float) VesselBlockEntity.MAX_SLUDGE_AMOUNT), 1f);
         float reverse_share = 1f - share;
         float waterColor_r = (float) ((waterColor << 8) >>> 24);
@@ -59,24 +59,24 @@ public class VesselBlockEntityRenderer implements BlockEntityRenderer<VesselBloc
         int b = (int) (reverse_share * waterColor_b + share * sludge_b);
 
 
-        matrices.push();
+        matrices.pushPose();
         matrices.translate(0,0,0);
 
-        VertexConsumer vertexConsumer = vertexConsumers.getBuffer(ModRenderLayers.getSolid());
-        Matrix4f matrix = matrices.peek().getPositionMatrix();
+        VertexConsumer vertexConsumer = vertexConsumers.getBuffer(ModRenderLayers.solid());
+        Matrix4f matrix = matrices.last().pose();
         
-        float minU = waterSprite.getMinU();
-        float maxU = waterSprite.getMaxU();
-        float minV = waterSprite.getMinV();
-        float maxV = waterSprite.getMaxV();
+        float minU = waterSprite.getU0();
+        float maxU = waterSprite.getU1();
+        float minV = waterSprite.getV0();
+        float maxV = waterSprite.getV1();
 
         // Top Surface
-        vertexConsumer.vertex(matrix, START_XZ, endY, END_XZ).color(r,g,b,255).texture(minU, maxV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, 1, 0).next();
-        vertexConsumer.vertex(matrix, END_XZ, endY, END_XZ).color(r,g,b,255).texture(maxU, maxV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, 1, 0).next();
-        vertexConsumer.vertex(matrix, END_XZ, endY, START_XZ).color(r,g,b,255).texture(maxU, minV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, 1, 0).next();
-        vertexConsumer.vertex(matrix, START_XZ, endY, START_XZ).color(r,g,b,255).texture(minU, minV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, 1, 0).next();
+        vertexConsumer.vertex(matrix, START_XZ, endY, END_XZ).color(r,g,b,255).uv(minU, maxV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, 1, 0).endVertex();
+        vertexConsumer.vertex(matrix, END_XZ, endY, END_XZ).color(r,g,b,255).uv(maxU, maxV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, 1, 0).endVertex();
+        vertexConsumer.vertex(matrix, END_XZ, endY, START_XZ).color(r,g,b,255).uv(maxU, minV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, 1, 0).endVertex();
+        vertexConsumer.vertex(matrix, START_XZ, endY, START_XZ).color(r,g,b,255).uv(minU, minV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, 1, 0).endVertex();
 
-        matrices.pop();
+        matrices.popPose();
     }
 
 

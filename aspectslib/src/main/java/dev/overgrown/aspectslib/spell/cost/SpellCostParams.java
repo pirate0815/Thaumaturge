@@ -1,11 +1,10 @@
 package dev.overgrown.aspectslib.spell.cost;
 
-import net.minecraft.util.Identifier;
-
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Immutable value object that bundles every input needed by
@@ -31,7 +30,7 @@ public final class SpellCostParams {
      * Ordered map of Aspect ID → intensity (1–10 per the Notation spec).
      * Insertion order determines display and analysis ordering.
      */
-    private final Map<Identifier, Integer> aspectIntensities;
+    private final Map<ResourceLocation, Integer> aspectIntensities;
     private final SpellRange  range;
     private final SpellDuration duration;
     private final double environmentOppositionMultiplier;
@@ -48,7 +47,7 @@ public final class SpellCostParams {
         this.aoeRadiusMeters               = b.aoeRadius;
     }
 
-    public Map<Identifier, Integer> getAspectIntensities()           { return aspectIntensities; }
+    public Map<ResourceLocation, Integer> getAspectIntensities()           { return aspectIntensities; }
     public SpellRange               getRange()                        { return range; }
     public SpellDuration            getDuration()                     { return duration; }
     public double                   getEnvironmentOppositionMultiplier() { return environmentOppositionMultiplier; }
@@ -56,7 +55,7 @@ public final class SpellCostParams {
     public float                    getAoeRadiusMeters()              { return aoeRadiusMeters; }
 
     public static final class Builder {
-        private final Map<Identifier, Integer> aspects = new LinkedHashMap<>();
+        private final Map<ResourceLocation, Integer> aspects = new LinkedHashMap<>();
         private SpellRange    range              = SpellRange.NEAR;
         private SpellDuration duration           = SpellDuration.INSTANT;
         private double        envOpposition      = 1.0;
@@ -67,7 +66,7 @@ public final class SpellCostParams {
          * Adds an Aspect at the given intensity (1–10).  Intensities outside
          * that range are clamped.
          */
-        public Builder aspect(Identifier id, int intensity) {
+        public Builder aspect(ResourceLocation id, int intensity) {
             Objects.requireNonNull(id, "aspect id");
             this.aspects.put(id, Math.max(1, Math.min(10, intensity)));
             return this;

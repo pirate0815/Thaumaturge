@@ -1,14 +1,13 @@
 package dev.overgrown.aspectslib.spell.modifier;
 
 import dev.overgrown.aspectslib.AspectsLib;
-import net.minecraft.util.Identifier;
-
 import java.util.*;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Global registry for {@link SpellModifier} implementations.
  *
- * <p>Modifiers are identified by a unique {@link Identifier} and stored as
+ * <p>Modifiers are identified by a unique {@link ResourceLocation} and stored as
  * singleton instances.  When a conduit stores a modifier id, the registry
  * is used to resolve the actual modifier object during spell cast.
  *
@@ -18,7 +17,7 @@ import java.util.*;
  */
 public final class ModifierRegistry {
 
-    private static final Map<Identifier, SpellModifier> REGISTRY = new LinkedHashMap<>();
+    private static final Map<ResourceLocation, SpellModifier> REGISTRY = new LinkedHashMap<>();
 
     private ModifierRegistry() {}
 
@@ -27,7 +26,7 @@ public final class ModifierRegistry {
      *
      * @throws IllegalArgumentException if the id is already registered
      */
-    public static void register(Identifier id, SpellModifier modifier) {
+    public static void register(ResourceLocation id, SpellModifier modifier) {
         Objects.requireNonNull(id, "Modifier id cannot be null");
         Objects.requireNonNull(modifier, "Modifier instance cannot be null");
         if (REGISTRY.containsKey(id)) {
@@ -41,14 +40,14 @@ public final class ModifierRegistry {
      * Retrieves a modifier by its identifier.
      * @return the modifier, or {@code null} if not found
      */
-    public static SpellModifier get(Identifier id) {
+    public static SpellModifier get(ResourceLocation id) {
         return REGISTRY.get(id);
     }
 
     /**
      * Returns an unmodifiable view of all registered modifier ids.
      */
-    public static Set<Identifier> ids() {
+    public static Set<ResourceLocation> ids() {
         return Collections.unmodifiableSet(REGISTRY.keySet());
     }
 

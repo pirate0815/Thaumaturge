@@ -12,8 +12,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.TooltipComponentCallback;
-import net.minecraft.util.Identifier;
-
+import net.minecraft.resources.ResourceLocation;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -41,8 +40,8 @@ public class AspectsLibClient implements ClientModInitializer {
         // Handle aspect data sync from server
         ClientPlayNetworking.registerGlobalReceiver(SyncAspectIdentifierPacket.ID, (client, handler, buf, responseSender) -> {
             try {
-                Map<String, Identifier> nameMap = SyncAspectIdentifierPacket.readNameMap(buf);
-                Map<Identifier, Aspect> aspectMap;
+                Map<String, ResourceLocation> nameMap = SyncAspectIdentifierPacket.readNameMap(buf);
+                Map<ResourceLocation, Aspect> aspectMap;
 
                 // Handle legacy packet format
                 if (buf.readableBytes() > 0) {
@@ -52,8 +51,8 @@ public class AspectsLibClient implements ClientModInitializer {
                     AspectsLib.LOGGER.warn("Received legacy packet format - only name mapping synced");
                 }
 
-                final Map<String, Identifier> finalNameMap = nameMap;
-                final Map<Identifier, Aspect> finalAspectMap = aspectMap;
+                final Map<String, ResourceLocation> finalNameMap = nameMap;
+                final Map<ResourceLocation, Aspect> finalAspectMap = aspectMap;
 
                 // Apply received data on client thread
                 client.execute(() -> {

@@ -5,23 +5,22 @@ import dev.overgrown.aspectslib.aspects.data.AspectData;
 import dev.overgrown.aspectslib.aspects.data.BiomeAspectModifier;
 import dev.overgrown.aspectslib.aspects.data.BiomeAspectRegistry;
 import dev.overgrown.aspectslib.resonance.ResonanceCalculator;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.world.biome.Biome;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.data.DataTracker;
-import net.minecraft.entity.data.TrackedData;
-import net.minecraft.entity.data.TrackedDataHandlerRegistry;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.random.Random;
-import net.minecraft.world.World;
-
 import java.util.*;
+import net.minecraft.core.Holder;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
 
 public class AuraNodeEntity extends Entity {
     // Node types
@@ -30,7 +29,7 @@ public class AuraNodeEntity extends Entity {
     }
 
     // Regeneration accumulators
-    private final Map<Identifier, Float> regenAccumulators = new HashMap<>();
+    private final Map<ResourceLocation, Float> regenAccumulators = new HashMap<>();
 
     // Aspect state storage
     public static class AspectState {
@@ -50,35 +49,35 @@ public class AuraNodeEntity extends Entity {
     }
 
     // Tracked data
-    private static final TrackedData<Integer> NODE_TYPE = DataTracker.registerData(AuraNodeEntity.class, TrackedDataHandlerRegistry.INTEGER);
-    private static final TrackedData<NbtCompound> ASPECTS_NBT = DataTracker.registerData(AuraNodeEntity.class, TrackedDataHandlerRegistry.NBT_COMPOUND);
+    private static final EntityDataAccessor<Integer> NODE_TYPE = SynchedEntityData.defineId(AuraNodeEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<CompoundTag> ASPECTS_NBT = SynchedEntityData.defineId(AuraNodeEntity.class, EntityDataSerializers.COMPOUND_TAG);
 
     // Aspect identifiers
-    public static final Identifier FAMES_ASPECT = AspectsLib.identifier("fames");
-    public static final Identifier VITIUM_ASPECT = AspectsLib.identifier("vitium");
+    public static final ResourceLocation FAMES_ASPECT = AspectsLib.identifier("fames");
+    public static final ResourceLocation VITIUM_ASPECT = AspectsLib.identifier("vitium");
 
-    private Map<Identifier, AspectState> aspects = new HashMap<>();
+    private Map<ResourceLocation, AspectState> aspects = new HashMap<>();
     private int instabilityCounter = 0;
     private int hungerCounter = 0;
     private int sinisterCounter = 0;
 
-    public AuraNodeEntity(EntityType<?> type, World world) {
+    public AuraNodeEntity(EntityType<?> type, Level world) {
         super(type, world);
-        this.noClip = true; // No collision
+        this.noPhysics = true; // No collision
         this.setInvulnerable(true); // Can't take damage
     }
 
     @Override
-    protected void initDataTracker() {
-        this.dataTracker.startTracking(NODE_TYPE, NodeType.NORMAL.ordinal());
-        this.dataTracker.startTracking(ASPECTS_NBT, new NbtCompound());
+    protected void defineSynchedData() {
+        this.entityData.define(NODE_TYPE, NodeType.NORMAL.ordinal());
+        this.entityData.define(ASPECTS_NBT, new CompoundTag());
     }
 
     @Override
     public void tick() {
         super.tick();
 
-        if (!this.getWorld().isClient()) {
+        if (!this.level().isClientSide()) {
             // Natural regeneration for aspects
             regenerateAspects();
 
@@ -105,7 +104,7 @@ public class AuraNodeEntity extends Entity {
             }
 
             // Update tracked data periodically
-            if (this.age % 20 == 0) {
+            if (this.tickCount % 20 == 0) {
                 updateTrackedAspects();
             }
         }
@@ -128,13 +127,13 @@ public class AuraNodeEntity extends Entity {
     }
 
     private void regenerateStandard(float baseRate) {
-        for (Map.Entry<Identifier, AspectState> entry : aspects.entrySet()) {
+        for (Map.Entry<ResourceLocation, AspectState> entry : aspects.entrySet()) {
             regenerateAspect(entry.getKey(), entry.getValue(), baseRate);
         }
     }
 
     private void regenerateSinister(float baseRate) {
-        for (Map.Entry<Identifier, AspectState> entry : aspects.entrySet()) {
+        for (Map.Entry<ResourceLocation, AspectState> entry : aspects.entrySet()) {
             float rate = baseRate;
             if (entry.getKey().equals(VITIUM_ASPECT)) {
                 rate *= 1.5f; // Vitium regenerates 50% faster
@@ -146,8 +145,8 @@ public class AuraNodeEntity extends Entity {
         sinisterCounter++;
         if (sinisterCounter >= 100) { // Every 5 seconds
             sinisterCounter = 0;
-            RegistryEntry<Biome> biomeEntry = getWorld().getBiome(getBlockPos());
-            Identifier biomeId = biomeEntry.getKey().map(RegistryKey::getValue).orElse(null);
+            Holder<Biome> biomeEntry = level().getBiome(blockPosition());
+            ResourceLocation biomeId = biomeEntry.unwrapKey().map(ResourceKey::location).orElse(null);
 
             if (biomeId != null) {
                 AspectData currentBiomeAspects = BiomeAspectRegistry.get(biomeId);
@@ -161,7 +160,7 @@ public class AuraNodeEntity extends Entity {
     }
 
     private void regenerateUnstable(float baseRate) {
-        for (Map.Entry<Identifier, AspectState> entry : aspects.entrySet()) {
+        for (Map.Entry<ResourceLocation, AspectState> entry : aspects.entrySet()) {
             regenerateAspect(entry.getKey(), entry.getValue(), baseRate * 0.8f);
         }
     }
@@ -173,9 +172,9 @@ public class AuraNodeEntity extends Entity {
         // If Fames isn't full, consume other aspects
         if (famesState.current < famesState.original) {
             float totalConsumed = 0;
-            List<Identifier> toRemove = new ArrayList<>();
+            List<ResourceLocation> toRemove = new ArrayList<>();
 
-            for (Map.Entry<Identifier, AspectState> entry : aspects.entrySet()) {
+            for (Map.Entry<ResourceLocation, AspectState> entry : aspects.entrySet()) {
                 if (entry.getKey().equals(FAMES_ASPECT)) continue;
 
                 AspectState state = entry.getValue();
@@ -205,15 +204,15 @@ public class AuraNodeEntity extends Entity {
             }
 
             // Remove consumed aspects
-            for (Identifier id : toRemove) {
+            for (ResourceLocation id : toRemove) {
                 aspects.remove(id);
             }
         } else {
             // If Fames is full, consume other aspects aggressively
             float totalConsumed = 0;
-            List<Identifier> toRemove = new ArrayList<>();
+            List<ResourceLocation> toRemove = new ArrayList<>();
 
-            for (Map.Entry<Identifier, AspectState> entry : aspects.entrySet()) {
+            for (Map.Entry<ResourceLocation, AspectState> entry : aspects.entrySet()) {
                 if (entry.getKey().equals(FAMES_ASPECT)) continue;
 
                 AspectState state = entry.getValue();
@@ -241,7 +240,7 @@ public class AuraNodeEntity extends Entity {
             }
 
             // Remove consumed aspects
-            for (Identifier id : toRemove) {
+            for (ResourceLocation id : toRemove) {
                 aspects.remove(id);
             }
         }
@@ -260,7 +259,7 @@ public class AuraNodeEntity extends Entity {
         }
     }
 
-    private void regenerateAspect(Identifier aspectId, AspectState state, float rate) {
+    private void regenerateAspect(ResourceLocation aspectId, AspectState state, float rate) {
         if (state.current >= state.original) return;
 
         // Get or create accumulator
@@ -292,13 +291,13 @@ public class AuraNodeEntity extends Entity {
     }
 
     private void removeDrainedAspects() {
-        List<Identifier> toRemove = new ArrayList<>();
-        for (Map.Entry<Identifier, AspectState> entry : aspects.entrySet()) {
+        List<ResourceLocation> toRemove = new ArrayList<>();
+        for (Map.Entry<ResourceLocation, AspectState> entry : aspects.entrySet()) {
             if (entry.getValue().current <= 0) {
                 toRemove.add(entry.getKey());
             }
         }
-        for (Identifier id : toRemove) {
+        for (ResourceLocation id : toRemove) {
             aspects.remove(id);
         }
     }
@@ -307,12 +306,12 @@ public class AuraNodeEntity extends Entity {
         sinisterCounter++;
         if (sinisterCounter >= 100) { // Every 5 seconds
             sinisterCounter = 0;
-            RegistryEntry<Biome> biomeEntry = getWorld().getBiome(getBlockPos());
-            Identifier biomeId = biomeEntry.getKey().map(RegistryKey::getValue).orElse(null);
+            Holder<Biome> biomeEntry = level().getBiome(blockPosition());
+            ResourceLocation biomeId = biomeEntry.unwrapKey().map(ResourceKey::location).orElse(null);
 
             if (biomeId != null) {
                 BiomeAspectModifier.addBiomeModification(biomeId, VITIUM_ASPECT, 10); // Add 10 Vitium per corruption cycle
-                AspectsLib.LOGGER.debug("Sinister node corrupting biome {} at {}", biomeId, this.getBlockPos());
+                AspectsLib.LOGGER.debug("Sinister node corrupting biome {} at {}", biomeId, this.blockPosition());
             }
         }
     }
@@ -323,20 +322,20 @@ public class AuraNodeEntity extends Entity {
         // Consume every 10 seconds (200 ticks)
         if (hungerCounter >= 200) {
             hungerCounter = 0;
-            RegistryEntry<Biome> biomeEntry = getWorld().getBiome(getBlockPos());
-            Identifier biomeId = biomeEntry.getKey().map(RegistryKey::getValue).orElse(null);
+            Holder<Biome> biomeEntry = level().getBiome(blockPosition());
+            ResourceLocation biomeId = biomeEntry.unwrapKey().map(ResourceKey::location).orElse(null);
 
             // Phase 1: Consume other aspects in the node
             if (aspects.size() > 1) {
-                List<Identifier> nonFamesAspects = new ArrayList<>();
-                for (Identifier id : aspects.keySet()) {
+                List<ResourceLocation> nonFamesAspects = new ArrayList<>();
+                for (ResourceLocation id : aspects.keySet()) {
                     if (!id.equals(FAMES_ASPECT)) {
                         nonFamesAspects.add(id);
                     }
                 }
 
                 if (!nonFamesAspects.isEmpty()) {
-                    Identifier target = nonFamesAspects.get(getWorld().getRandom().nextInt(nonFamesAspects.size()));
+                    ResourceLocation target = nonFamesAspects.get(level().getRandom().nextInt(nonFamesAspects.size()));
                     AspectState state = aspects.get(target);
 
                     // Consume 10% of the aspect
@@ -344,7 +343,7 @@ public class AuraNodeEntity extends Entity {
                     state.current -= consumeAmount;
 
                     // If completely drained, remove with 10% chance
-                    if (state.current <= 0 && getWorld().getRandom().nextFloat() < 0.1f) {
+                    if (state.current <= 0 && level().getRandom().nextFloat() < 0.1f) {
                         aspects.remove(target);
                     }
                 }
@@ -355,14 +354,14 @@ public class AuraNodeEntity extends Entity {
                 AspectData currentBiomeAspects = BiomeAspectRegistry.get(biomeId);
                 if (!currentBiomeAspects.isEmpty()) {
                     AspectData.Builder builder = new AspectData.Builder(AspectData.DEFAULT);
-                    for (Identifier aspectId : currentBiomeAspects.getAspectIds()) {
+                    for (ResourceLocation aspectId : currentBiomeAspects.getAspectIds()) {
                         int currentAmount = currentBiomeAspects.getLevel(aspectId);
                         if (currentAmount > 0) {
                             builder.add(aspectId, -Math.min(5, currentAmount)); // Drain 5 or whatever remains
                         }
                     }
                     // TODO: Apply the drainage (Need to handle this based on the new system)
-                    AspectsLib.LOGGER.debug("Hungry node draining environment at {}", this.getBlockPos());
+                    AspectsLib.LOGGER.debug("Hungry node draining environment at {}", this.blockPosition());
                 }
 
                 AspectState famesState = aspects.get(FAMES_ASPECT);
@@ -378,10 +377,10 @@ public class AuraNodeEntity extends Entity {
 
     private void handleUnstableBehavior() {
         // Check for opposing resonance every 5 seconds (100 ticks)
-        if (this.age % 100 == 0) {
+        if (this.tickCount % 100 == 0) {
             // Create AspectData for resonance calculation
-            Object2IntOpenHashMap<Identifier> aspectMap = new Object2IntOpenHashMap<>();
-            for (Map.Entry<Identifier, AspectState> entry : aspects.entrySet()) {
+            Object2IntOpenHashMap<ResourceLocation> aspectMap = new Object2IntOpenHashMap<>();
+            for (Map.Entry<ResourceLocation, AspectState> entry : aspects.entrySet()) {
                 aspectMap.put(entry.getKey(), entry.getValue().current);
             }
 
@@ -394,7 +393,7 @@ public class AuraNodeEntity extends Entity {
 
                 // Explode when instability reaches threshold
                 if (instabilityCounter >= 100) {
-                    getWorld().createExplosion(this, getX(), getY(), getZ(), 3.0f, false, World.ExplosionSourceType.NONE);
+                    level().explode(this, getX(), getY(), getZ(), 3.0f, false, Level.ExplosionInteraction.NONE);
                     this.discard();
                 }
             }
@@ -402,27 +401,27 @@ public class AuraNodeEntity extends Entity {
     }
 
     private void updateTrackedAspects() {
-        NbtCompound aspectsNbt = new NbtCompound();
-        for (Map.Entry<Identifier, AspectState> entry : aspects.entrySet()) {
-            NbtCompound stateNbt = new NbtCompound();
+        CompoundTag aspectsNbt = new CompoundTag();
+        for (Map.Entry<ResourceLocation, AspectState> entry : aspects.entrySet()) {
+            CompoundTag stateNbt = new CompoundTag();
             stateNbt.putInt("Original", entry.getValue().original);
             stateNbt.putInt("Current", entry.getValue().current);
             aspectsNbt.put(entry.getKey().toString(), stateNbt);
         }
-        this.dataTracker.set(ASPECTS_NBT, aspectsNbt);
+        this.entityData.set(ASPECTS_NBT, aspectsNbt);
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
+    public void readAdditionalSaveData(CompoundTag nbt) {
         // Read node type
         this.setNodeType(NodeType.values()[nbt.getByte("NodeType")]);
 
         // Read aspects - Create AspectState with correct current value
         aspects.clear();
-        NbtList aspectsList = nbt.getList("Aspects", NbtElement.COMPOUND_TYPE);
-        for (NbtElement element : aspectsList) {
-            NbtCompound aspectNbt = (NbtCompound) element;
-            Identifier id = new Identifier(aspectNbt.getString("Id"));
+        ListTag aspectsList = nbt.getList("Aspects", Tag.TAG_COMPOUND);
+        for (Tag element : aspectsList) {
+            CompoundTag aspectNbt = (CompoundTag) element;
+            ResourceLocation id = new ResourceLocation(aspectNbt.getString("Id"));
             int original = aspectNbt.getInt("Original");
             int current = aspectNbt.getInt("Current");
 
@@ -437,12 +436,12 @@ public class AuraNodeEntity extends Entity {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
+    public void addAdditionalSaveData(CompoundTag nbt) {
         nbt.putByte("NodeType", (byte) getNodeType().ordinal());
 
-        NbtList aspectsList = new NbtList();
-        for (Map.Entry<Identifier, AspectState> entry : aspects.entrySet()) {
-            NbtCompound aspectNbt = new NbtCompound();
+        ListTag aspectsList = new ListTag();
+        for (Map.Entry<ResourceLocation, AspectState> entry : aspects.entrySet()) {
+            CompoundTag aspectNbt = new CompoundTag();
             aspectNbt.putString("Id", entry.getKey().toString());
             aspectNbt.putInt("Original", entry.getValue().original);
             aspectNbt.putInt("Current", entry.getValue().current);
@@ -455,14 +454,14 @@ public class AuraNodeEntity extends Entity {
     }
 
     protected void readCustomDataFromTrackedData() {
-        this.setNodeType(NodeType.values()[dataTracker.get(NODE_TYPE)]);
+        this.setNodeType(NodeType.values()[entityData.get(NODE_TYPE)]);
 
         // Update aspects from tracked data
-        NbtCompound aspectsNbt = dataTracker.get(ASPECTS_NBT);
+        CompoundTag aspectsNbt = entityData.get(ASPECTS_NBT);
         aspects.clear();
-        for (String key : aspectsNbt.getKeys()) {
-            Identifier id = new Identifier(key);
-            NbtCompound stateNbt = aspectsNbt.getCompound(key);
+        for (String key : aspectsNbt.getAllKeys()) {
+            ResourceLocation id = new ResourceLocation(key);
+            CompoundTag stateNbt = aspectsNbt.getCompound(key);
             int original = stateNbt.getInt("Original");
             int current = stateNbt.getInt("Current");
             aspects.put(id, new AspectState(original) {{
@@ -473,29 +472,29 @@ public class AuraNodeEntity extends Entity {
 
     // Getters and setters
     public NodeType getNodeType() {
-        return NodeType.values()[dataTracker.get(NODE_TYPE)];
+        return NodeType.values()[entityData.get(NODE_TYPE)];
     }
 
     public void setNodeType(NodeType type) {
-        dataTracker.set(NODE_TYPE, type.ordinal());
+        entityData.set(NODE_TYPE, type.ordinal());
     }
 
-    public Map<Identifier, AspectState> getAspects() {
+    public Map<ResourceLocation, AspectState> getAspects() {
         return Collections.unmodifiableMap(aspects);
     }
 
-    public void setAspects(Map<Identifier, AspectState> aspects) {
+    public void setAspects(Map<ResourceLocation, AspectState> aspects) {
         this.aspects = new HashMap<>(aspects);
         updateTrackedAspects();
     }
 
-    public void initializeAspects(Random random) {
+    public void initializeAspects(RandomSource random) {
         aspects.clear();
 
         switch (getNodeType()) {
             case PURE:
                 // Pure node has only one aspect
-                Identifier aspect = getRandomAspect(random, 0.95f); // 95% chance for primal
+                ResourceLocation aspect = getRandomAspect(random, 0.95f); // 95% chance for primal
                 aspects.put(aspect, new AspectState(random.nextInt(100) + 50));
                 break;
 
@@ -513,7 +512,7 @@ public class AuraNodeEntity extends Entity {
                 // Normal, Sinister, Unstable: 1-4 aspects
                 int count = random.nextInt(4) + 1;
                 for (int i = 0; i < count; i++) {
-                    Identifier newAspect = getRandomAspect(random, 0.8f); // 80% chance for primal
+                    ResourceLocation newAspect = getRandomAspect(random, 0.8f); // 80% chance for primal
                     aspects.put(newAspect, new AspectState(random.nextInt(100) + 50));
                 }
         }
@@ -521,28 +520,28 @@ public class AuraNodeEntity extends Entity {
         updateTrackedAspects();
     }
 
-    private Identifier getRandomAspect(Random random, float primalChance) {
+    private ResourceLocation getRandomAspect(RandomSource random, float primalChance) {
         // Organize aspects by tier
-        List<Identifier> primal = Arrays.asList(
+        List<ResourceLocation> primal = Arrays.asList(
                 AspectsLib.identifier("aer"), AspectsLib.identifier("aqua"), AspectsLib.identifier("ignis"),
                 AspectsLib.identifier("ordo"), AspectsLib.identifier("perditio"), AspectsLib.identifier("terra")
         );
 
-        List<Identifier> secondary = Arrays.asList(
+        List<ResourceLocation> secondary = Arrays.asList(
                 AspectsLib.identifier("gelum"), AspectsLib.identifier("lux"), AspectsLib.identifier("metallum"),
                 AspectsLib.identifier("mortuus"), AspectsLib.identifier("motus"), AspectsLib.identifier("permutatio"),
                 AspectsLib.identifier("potentia"), AspectsLib.identifier("vacuos"), AspectsLib.identifier("victus"),
                 AspectsLib.identifier("vitreus")
         );
 
-        List<Identifier> tertiary = Arrays.asList(
+        List<ResourceLocation> tertiary = Arrays.asList(
                 AspectsLib.identifier("bestia"), AspectsLib.identifier("fames"), AspectsLib.identifier("exanimis"),
                 AspectsLib.identifier("herba"), AspectsLib.identifier("instrumentum"), AspectsLib.identifier("praecantatio"),
                 AspectsLib.identifier("spiritus"), AspectsLib.identifier("tenebrae"), AspectsLib.identifier("vinculum"),
                 AspectsLib.identifier("volatus")
         );
 
-        List<Identifier> quaternary = Arrays.asList(
+        List<ResourceLocation> quaternary = Arrays.asList(
                 AspectsLib.identifier("alienis"), AspectsLib.identifier("alkimia"), AspectsLib.identifier("auram"),
                 AspectsLib.identifier("aversion"), AspectsLib.identifier("cognitio"), AspectsLib.identifier("desiderium"),
                 AspectsLib.identifier("fabrico"), AspectsLib.identifier("humanus"), AspectsLib.identifier("machina"),
@@ -568,7 +567,7 @@ public class AuraNodeEntity extends Entity {
     }
 
     @Override
-    public boolean doesRenderOnFire() {
+    public boolean displayFireAnimation() {
         return false; // Don't render fire
     }
 }

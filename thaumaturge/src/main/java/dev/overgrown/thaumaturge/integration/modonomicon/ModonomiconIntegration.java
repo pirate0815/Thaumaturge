@@ -2,9 +2,9 @@ package dev.overgrown.thaumaturge.integration.modonomicon;
 
 import dev.overgrown.thaumaturge.Thaumaturge;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.util.Identifier;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 public class ModonomiconIntegration {
@@ -27,13 +27,13 @@ public class ModonomiconIntegration {
         }
     }
 
-    public static boolean openBook(Identifier bookId) {
+    public static boolean openBook(ResourceLocation bookId) {
         if (!MODONOMICON_LOADED) return false;
 
         try {
             Object bookGuiManager = getBookGuiManager();
             if (bookGuiManager != null) {
-                bookGuiManager.getClass().getMethod("openBook", Identifier.class).invoke(bookGuiManager, bookId);
+                bookGuiManager.getClass().getMethod("openBook", ResourceLocation.class).invoke(bookGuiManager, bookId);
                 return true;
             }
         } catch (Exception e) {
@@ -46,7 +46,7 @@ public class ModonomiconIntegration {
         if (!MODONOMICON_LOADED) return;
 
         try {
-            NbtCompound nbt = stack.getOrCreateNbt();
+            CompoundTag nbt = stack.getOrCreateTag();
             nbt.putString("modonomicon:book_open_state", open ? "open" : "closed");
 
             // Also update the original open state for consistency
@@ -60,7 +60,7 @@ public class ModonomiconIntegration {
         if (!MODONOMICON_LOADED) return false;
 
         try {
-            NbtCompound nbt = stack.getNbt();
+            CompoundTag nbt = stack.getTag();
             if (nbt != null && nbt.contains("modonomicon:book_open_state")) {
                 return "open".equals(nbt.getString("modonomicon:book_open_state"));
             }

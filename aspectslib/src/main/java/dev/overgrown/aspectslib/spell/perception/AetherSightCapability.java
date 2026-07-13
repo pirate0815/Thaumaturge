@@ -1,7 +1,7 @@
 package dev.overgrown.aspectslib.spell.perception;
 
 /**
- * Interface injected onto {@link net.minecraft.entity.LivingEntity} via
+ * Interface injected onto {@link net.minecraft.world.entity.LivingEntity} via
  * {@link dev.overgrown.aspectslib.mixin.spell.LivingEntitySightMixin}.
  *
  * <p>Consuming mods (e.g., the Thaumaturge mod) query this interface to

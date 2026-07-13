@@ -1,29 +1,29 @@
 package dev.overgrown.thaumaturge.registry;
 
 import dev.overgrown.thaumaturge.Thaumaturge;
-import net.minecraft.item.ItemGroup;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.CreativeModeTab;
 
 public class ModCreativeTabs {
-    public static final ItemGroup ITEMS = ItemGroup.create(null,-1)
-            .displayName(Text.translatable("itemGroup.thaumaturge"))
-            .icon(ModItems.ORDO_CLUSTER::getDefaultStack)
-            .entries((displayContext, entries) -> {
-                entries.add(ModItems.MATRIX);
-                entries.add(ModItems.PEDESTAL);
+    public static final CreativeModeTab ITEMS = CreativeModeTab.builder(null,-1)
+            .title(Component.translatable("itemGroup.thaumaturge"))
+            .icon(ModItems.ORDO_CLUSTER::getDefaultInstance)
+            .displayItems((displayContext, entries) -> {
+                entries.accept(ModItems.MATRIX);
+                entries.accept(ModItems.PEDESTAL);
             })
             .build();
 
     public static void initialize() {
-        Registry.register(Registries.ITEM_GROUP, Thaumaturge.identifier("items"),ITEMS);
+        Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, Thaumaturge.identifier("items"),ITEMS);
     }
 
-    private static RegistryKey<ItemGroup> register(String id) {
-        return RegistryKey.of(RegistryKeys.ITEM_GROUP, new Identifier(id));
+    private static ResourceKey<CreativeModeTab> register(String id) {
+        return ResourceKey.create(Registries.CREATIVE_MODE_TAB, new ResourceLocation(id));
     }
 }

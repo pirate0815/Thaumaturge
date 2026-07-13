@@ -2,7 +2,7 @@ package dev.overgrown.aspectslib.spell.modifier;
 
 import dev.overgrown.aspectslib.spell.SpellContext;
 import dev.overgrown.aspectslib.spell.SpellMetadata;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * {@code SpellModifier} is the core interface for all spell modifiers.
@@ -34,7 +34,7 @@ public interface SpellModifier {
      * Returns the unique identifier of this modifier (e.g.,
      * {@code aspectslib:power}).
      */
-    Identifier getId();
+    ResourceLocation getId();
 
     /**
      * Modifies the spell's metadata.  This method is called <em>before</em>

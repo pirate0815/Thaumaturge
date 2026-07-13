@@ -2,55 +2,55 @@ package dev.overgrown.thaumaturge.block.jar;
 
 import dev.overgrown.thaumaturge.block.api.AspectContainer;
 import dev.overgrown.thaumaturge.registry.ModBlocks;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.network.listener.ClientPlayPacketListener;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Set;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 
 public class JarBlockEntity extends BlockEntity implements AspectContainer {
 
     private static final int MAX_ASPECT_LEVEL = 250;
 
-    private @Nullable Identifier aspect;
-    private int level;
+    private @Nullable ResourceLocation aspect;
+    private int currentLevel;
     private boolean sealed;
 
     public JarBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlocks.JAR_BLOCK_ENTITY, pos, state);
         aspect = null;
-        level = 0;
+        currentLevel = 0;
         sealed = false;
     }
 
 
     @Override
-    protected void writeNbt(NbtCompound nbt) {
-        super.writeNbt(nbt);
+    protected void saveAdditional(CompoundTag nbt) {
+        super.saveAdditional(nbt);
         if (aspect != null) {
             nbt.putString("Aspect", aspect.toString());
         }
-        nbt.putInt("Level", level);
+        nbt.putInt("Level", currentLevel);
         nbt.putBoolean("Sealed", sealed);
     }
 
     @Override
-    public void readNbt(NbtCompound nbt) {
-        super.readNbt(nbt);
-        aspect = nbt.contains("Aspect") ? Identifier.tryParse(nbt.getString("Aspect")) : null;
-        level = nbt.getInt("Level");
+    public void load(CompoundTag nbt) {
+        super.load(nbt);
+        aspect = nbt.contains("Aspect") ? ResourceLocation.tryParse(nbt.getString("Aspect")) : null;
+        currentLevel = nbt.getInt("Level");
         sealed = nbt.getBoolean("Sealed");
     }
 
-    private boolean matchesAspect(Identifier aspect) {
+    private boolean matchesAspect(ResourceLocation aspect) {
         if (this.aspect != null) {
             return this.aspect.equals(aspect);
         }
@@ -59,33 +59,33 @@ public class JarBlockEntity extends BlockEntity implements AspectContainer {
 
     @Nullable
     @Override
-    public Packet<ClientPlayPacketListener> toUpdatePacket() {
-        return BlockEntityUpdateS2CPacket.create(this);
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
     }
 
     @Override
-    public NbtCompound toInitialChunkDataNbt() {
-        NbtCompound nbt = new NbtCompound();
-        this.writeNbt(nbt);
+    public CompoundTag getUpdateTag() {
+        CompoundTag nbt = new CompoundTag();
+        this.saveAdditional(nbt);
         return nbt;
     }
 
 
     @Override
-    public Set<Identifier> getAspects() {
+    public Set<ResourceLocation> getAspects() {
         return aspect != null ? Set.of(aspect) : Set.of();
     }
 
     @Override
-    public int getAspectLevel(@NotNull Identifier aspect) {
+    public int getAspectLevel(@NotNull ResourceLocation aspect) {
         if (matchesAspect(aspect)) {
-            return level;
+            return currentLevel;
         }
         return 0;
     }
 
     @Override
-    public @Nullable Integer getDesiredAspectLeve(@NotNull Identifier aspect) {
+    public @Nullable Integer getDesiredAspectLeve(@NotNull ResourceLocation aspect) {
         return matchesAspect(aspect) ? MAX_ASPECT_LEVEL : 0;
     }
 
@@ -95,38 +95,38 @@ public class JarBlockEntity extends BlockEntity implements AspectContainer {
     }
 
     @Override
-    public int getReducibleAspectLevel(@NotNull Identifier aspect) {
+    public int getReducibleAspectLevel(@NotNull ResourceLocation aspect) {
         return getAspectLevel(aspect);
     }
 
     @Override
-    public void reduceAspectLevel(@NotNull Identifier aspect, int amount) {
+    public void reduceAspectLevel(@NotNull ResourceLocation aspect, int amount) {
         if (matchesAspect(aspect)) {
-            level = level - amount;
-            if (level <= 0 && !sealed) {
-                level = 0;
+            currentLevel = currentLevel - amount;
+            if (currentLevel <= 0 && !sealed) {
+                currentLevel = 0;
                 this.aspect = null;
             }
             syncToClient();
-            markDirty();
+            setChanged();
         }
     }
 
     @Override
-    public int increaseAspectLevel(@NotNull Identifier aspect, int amount) {
+    public int increaseAspectLevel(@NotNull ResourceLocation aspect, int amount) {
         if(this.aspect == null) {
             this.aspect = aspect;
-            this.level = Math.min(amount, MAX_ASPECT_LEVEL);
+            this.currentLevel = Math.min(amount, MAX_ASPECT_LEVEL);
             syncToClient();
-            markDirty();
-            return this.level;
+            setChanged();
+            return this.currentLevel;
         } else {
             if (this.aspect.equals(aspect)) {
-                int newLevel = Math.min(this.level + amount, MAX_ASPECT_LEVEL);
-                int change = newLevel - this.level;
-                this.level = newLevel;
+                int newLevel = Math.min(this.currentLevel + amount, MAX_ASPECT_LEVEL);
+                int change = newLevel - this.currentLevel;
+                this.currentLevel = newLevel;
                 syncToClient();
-                markDirty();
+                setChanged();
                 return change;
             }
         }
@@ -134,27 +134,27 @@ public class JarBlockEntity extends BlockEntity implements AspectContainer {
     }
 
     private void syncToClient() {
-        if (world != null && !world.isClient) {
-            world.updateListeners(pos, getCachedState(), getCachedState(), Block.NOTIFY_LISTENERS);
+        if (level != null && !level.isClientSide) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
     }
 
     public int comparatorLevel() {
-        return (level*15) / MAX_ASPECT_LEVEL;
+        return (currentLevel *15) / MAX_ASPECT_LEVEL;
     }
 
-    public int getLevel() {
-        return level;
+    public int getAspectLevel() {
+        return currentLevel;
     }
 
-    public int getMaxLevel() {
+    public int getAspectMaxLevel() {
         return MAX_ASPECT_LEVEL;
     }
 
     public boolean seal() {
         if (!sealed && aspect != null) {
             sealed = true;
-            markDirty();
+            setChanged();
             syncToClient();
             return true;
         }
@@ -164,17 +164,17 @@ public class JarBlockEntity extends BlockEntity implements AspectContainer {
     public boolean unseal() {
         if (sealed) {
             sealed = false;
-            if (level == 0) {
+            if (currentLevel == 0) {
                 aspect = null;
             }
-            markDirty();
+            setChanged();
             syncToClient();
             return true;
         }
         return false;
     }
 
-    public @Nullable Identifier getAspect() {
+    public @Nullable ResourceLocation getAspect() {
         return aspect;
     }
 

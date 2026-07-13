@@ -4,14 +4,12 @@ import dev.overgrown.aspectslib.AspectsLib;
 import dev.overgrown.aspectslib.spell.cost.SpellDuration;
 import dev.overgrown.aspectslib.spell.cost.SpellRange;
 import dev.overgrown.thaumaturge.spell.component.GauntletSpellEffect;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-
 import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Alienis (Rift) — Teleportation. Teleports the target to where the caster is looking,
@@ -19,15 +17,15 @@ import java.util.Map;
  */
 public class AlienisEffect implements GauntletSpellEffect {
 
-    private static final Identifier ID = AspectsLib.identifier("alienis");
+    private static final ResourceLocation ID = AspectsLib.identifier("alienis");
 
     @Override
-    public Identifier getAspectId() {
+    public ResourceLocation getAspectId() {
         return ID;
     }
 
     @Override
-    public Map<Identifier, Integer> getAspectIntensities() {
+    public Map<ResourceLocation, Integer> getAspectIntensities() {
         return Map.of(ID, 6);
     }
 
@@ -48,15 +46,15 @@ public class AlienisEffect implements GauntletSpellEffect {
 
     @Override
     public boolean apply(GauntletCastContext ctx) {
-        ServerPlayerEntity caster = ctx.caster();
-        Vec3d look = caster.getRotationVec(1.0f);
+        ServerPlayer caster = ctx.caster();
+        Vec3 look = caster.getViewVector(1.0f);
         double maxDist = 16.0 * ctx.potencyMult();
 
         // For self-cast (lesser focus), teleport the caster forward
         if (ctx.focusTier().equals("lesser")) {
-            Vec3d dest = findSafeTeleportDest(ctx, ctx.castOrigin(), look, maxDist);
+            Vec3 dest = findSafeTeleportDest(ctx, ctx.castOrigin(), look, maxDist);
             if (dest != null) {
-                caster.teleport(dest.x, dest.y, dest.z);
+                caster.teleportToWithTicket(dest.x, dest.y, dest.z);
                 return true;
             }
             return false;
@@ -65,9 +63,9 @@ public class AlienisEffect implements GauntletSpellEffect {
         // For targeted cast, teleport the primary target to where the caster is looking
         LivingEntity target = ctx.primaryLivingTarget();
         if (target != null) {
-            Vec3d dest = findSafeTeleportDest(ctx, ctx.castOrigin(), look, maxDist);
+            Vec3 dest = findSafeTeleportDest(ctx, ctx.castOrigin(), look, maxDist);
             if (dest != null) {
-                target.teleport(dest.x, dest.y, dest.z);
+                target.teleportToWithTicket(dest.x, dest.y, dest.z);
                 return true;
             }
         }
@@ -75,14 +73,14 @@ public class AlienisEffect implements GauntletSpellEffect {
         return false;
     }
 
-    private Vec3d findSafeTeleportDest(GauntletCastContext ctx, Vec3d origin, Vec3d direction, double maxDist) {
+    private Vec3 findSafeTeleportDest(GauntletCastContext ctx, Vec3 origin, Vec3 direction, double maxDist) {
         // Walk forward along the look vector until we hit a block or reach max distance
         for (int i = (int) maxDist; i >= 1; i--) {
-            Vec3d candidate = origin.add(direction.multiply(i));
-            BlockPos pos = BlockPos.ofFloored(candidate);
-            BlockPos above = pos.up();
-            if (ctx.world().isAir(pos) && ctx.world().isAir(above)) {
-                return new Vec3d(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+            Vec3 candidate = origin.add(direction.scale(i));
+            BlockPos pos = BlockPos.containing(candidate);
+            BlockPos above = pos.above();
+            if (ctx.world().isEmptyBlock(pos) && ctx.world().isEmptyBlock(above)) {
+                return new Vec3(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
             }
         }
         return null;

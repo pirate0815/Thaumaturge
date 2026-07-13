@@ -1,7 +1,7 @@
 package dev.overgrown.thaumaturge.item.modifier;
 
 public class StableModifierItem extends ResonanceModifierItem {
-    public StableModifierItem(Settings settings) {
+    public StableModifierItem(Properties settings) {
         super(settings);
     }
 

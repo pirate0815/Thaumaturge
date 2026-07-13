@@ -3,11 +3,10 @@ package dev.overgrown.aspectslib.aspects.recipe;
 import dev.overgrown.aspectslib.AspectsLib;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener;
-import net.minecraft.resource.ResourceManager;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.profiler.Profiler;
-
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.util.profiling.ProfilerFiller;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -65,10 +64,10 @@ public class RecipeAspectManager implements IdentifiableResourceReloadListener {
     }
     
     @Override
-    public CompletableFuture<Void> reload(Synchronizer synchronizer, ResourceManager manager,
-                                          Profiler prepareProfiler, Profiler applyProfiler,
+    public CompletableFuture<Void> reload(PreparationBarrier synchronizer, ResourceManager manager,
+                                          ProfilerFiller prepareProfiler, ProfilerFiller applyProfiler,
                                           Executor prepareExecutor, Executor applyExecutor) {
-        return synchronizer.whenPrepared(null).thenRunAsync(() -> {
+        return synchronizer.wait(null).thenRunAsync(() -> {
             applyProfiler.startTick();
             applyProfiler.push("aspectslib:recipe_aspects");
             
@@ -83,18 +82,18 @@ public class RecipeAspectManager implements IdentifiableResourceReloadListener {
     }
     
     @Override
-    public Identifier getFabricId() {
+    public ResourceLocation getFabricId() {
         return AspectsLib.identifier("recipe_aspects");
     }
     
     @Override
-    public Collection<Identifier> getFabricDependencies() {
+    public Collection<ResourceLocation> getFabricDependencies() {
         // Make sure we load AFTER all aspect data is loaded
         return List.of(
             AspectsLib.identifier("aspects"),
             AspectsLib.identifier("universal_aspects"),
-            new Identifier("minecraft", "recipes"),
-            new Identifier("minecraft", "tags/items")  // Wait for item tags to load
+            new ResourceLocation("minecraft", "recipes"),
+            new ResourceLocation("minecraft", "tags/items")  // Wait for item tags to load
         );
     }
     

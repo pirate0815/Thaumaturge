@@ -4,26 +4,25 @@ import dev.overgrown.aspectslib.AspectsLib;
 import dev.overgrown.aspectslib.spell.cost.SpellDuration;
 import dev.overgrown.aspectslib.spell.cost.SpellRange;
 import dev.overgrown.thaumaturge.spell.component.GauntletSpellEffect;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Vec3d;
-
 import java.util.Map;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Motus (Motion) — Applies velocity to objects or entities.
  */
 public class MotusEffect implements GauntletSpellEffect {
 
-    private static final Identifier ID = AspectsLib.identifier("motus");
+    private static final ResourceLocation ID = AspectsLib.identifier("motus");
 
     @Override
-    public Identifier getAspectId() {
+    public ResourceLocation getAspectId() {
         return ID;
     }
 
     @Override
-    public Map<Identifier, Integer> getAspectIntensities() {
+    public Map<ResourceLocation, Integer> getAspectIntensities() {
         return Map.of(ID, 4);
     }
 
@@ -42,26 +41,26 @@ public class MotusEffect implements GauntletSpellEffect {
         boolean acted = false;
         double strength = 2.0 * ctx.potencyMult();
 
-        Vec3d pushDir = ctx.caster().getRotationVec(1.0f).normalize();
+        Vec3 pushDir = ctx.caster().getViewVector(1.0f).normalize();
 
         for (Entity target : ctx.entityTargets()) {
             // If self-cast, launch the caster in their look direction
             if (target == ctx.caster()) {
-                target.addVelocity(
+                target.push(
                         pushDir.x * strength,
                         Math.max(0.4, pushDir.y * strength),
                         pushDir.z * strength
                 );
             } else {
                 // Push target away from caster
-                Vec3d away = target.getPos().subtract(ctx.caster().getPos()).normalize();
-                target.addVelocity(
+                Vec3 away = target.position().subtract(ctx.caster().position()).normalize();
+                target.push(
                         away.x * strength,
                         0.3 * ctx.potencyMult(),
                         away.z * strength
                 );
             }
-            target.velocityModified = true;
+            target.hurtMarked = true;
             acted = true;
         }
 

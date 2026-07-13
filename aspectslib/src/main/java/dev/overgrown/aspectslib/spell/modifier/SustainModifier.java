@@ -3,7 +3,7 @@ package dev.overgrown.aspectslib.spell.modifier;
 import dev.overgrown.aspectslib.AspectsLib;
 import dev.overgrown.aspectslib.spell.SpellContext;
 import dev.overgrown.aspectslib.spell.SpellMetadata;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Sustain modifier: The spell remains active over time, consuming Aether
@@ -16,7 +16,7 @@ public final class SustainModifier implements SpellModifier {
     private final int aetherPerSecond;
 
     @Override
-    public Identifier getId() {
+    public ResourceLocation getId() {
         return AspectsLib.identifier("sustain");
     }
 

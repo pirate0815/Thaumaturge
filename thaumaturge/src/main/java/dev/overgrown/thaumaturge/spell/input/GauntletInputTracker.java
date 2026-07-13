@@ -3,8 +3,7 @@ package dev.overgrown.thaumaturge.spell.input;
 import dev.overgrown.thaumaturge.Thaumaturge;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.network.ServerPlayerEntity;
-
+import net.minecraft.server.level.ServerPlayer;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -50,9 +49,9 @@ public final class GauntletInputTracker {
 
     /** Periodic cleanup, evicts deques for players who are no longer online. */
     private static void tick(MinecraftServer server) {
-        if (server.getTicks() % 20 != 0) return;
+        if (server.getTickCount() % 20 != 0) return;
         Set<UUID> online = new HashSet<>();
-        server.getPlayerManager().getPlayerList().forEach(p -> online.add(p.getUuid()));
+        server.getPlayerList().getPlayers().forEach(p -> online.add(p.getUUID()));
         TRACKER.keySet().removeIf(uuid -> !online.contains(uuid));
         COOLDOWNS.keySet().removeIf(uuid -> !online.contains(uuid));
     }
@@ -62,7 +61,7 @@ public final class GauntletInputTracker {
      * Call when the player swings (attacks block, entity, or air) while holding a gauntlet.
      * Returns the matched {@link ComboPattern} if one completed, or {@code empty}.
      */
-    public static Optional<ComboPattern> onLeftClick(ServerPlayerEntity player, int maxSlots) {
+    public static Optional<ComboPattern> onLeftClick(ServerPlayer player, int maxSlots) {
         return record(player, GauntletInput.LEFT, maxSlots);
     }
 
@@ -70,21 +69,21 @@ public final class GauntletInputTracker {
      * Call from {@code ResonanceGauntletItem.use()} when the player right-clicks.
      * Returns the matched {@link ComboPattern} if one completed, or {@code empty}.
      */
-    public static Optional<ComboPattern> onRightClick(ServerPlayerEntity player, int maxSlots) {
+    public static Optional<ComboPattern> onRightClick(ServerPlayer player, int maxSlots) {
         return record(player, GauntletInput.RIGHT, maxSlots);
     }
 
     /** Clears the input deque for {@code player}. */
-    public static void reset(ServerPlayerEntity player) {
-        TRACKER.remove(player.getUuid());
+    public static void reset(ServerPlayer player) {
+        TRACKER.remove(player.getUUID());
     }
 
     // Internal
-    private static Optional<ComboPattern> record(ServerPlayerEntity player,
+    private static Optional<ComboPattern> record(ServerPlayer player,
                                                  GauntletInput input,
                                                  int maxSlots) {
-        UUID uuid = player.getUuid();
-        long now  = player.getWorld().getTime();
+        UUID uuid = player.getUUID();
+        long now  = player.level().getGameTime();
 
         // Ignore inputs during post-combo cooldown
         Long cooldownEnd = COOLDOWNS.get(uuid);

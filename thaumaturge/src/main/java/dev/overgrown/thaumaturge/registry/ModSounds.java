@@ -1,10 +1,10 @@
 package dev.overgrown.thaumaturge.registry;
 
 import dev.overgrown.thaumaturge.Thaumaturge;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
 
 public class ModSounds {
     public static final SoundEvent ASPECT_CLUSTER_AMBIENT = register("aspect_cluster_ambient");
@@ -16,8 +16,8 @@ public class ModSounds {
     public static final SoundEvent POTENTIA_SPELL_CAST = register("potentia_spell_cast");
 
     private static SoundEvent register(String path) {
-        Identifier id = Thaumaturge.identifier(path);
-        return Registry.register(Registries.SOUND_EVENT, id, SoundEvent.of(id));
+        ResourceLocation id = Thaumaturge.identifier(path);
+        return Registry.register(BuiltInRegistries.SOUND_EVENT, id, SoundEvent.createVariableRangeEvent(id));
     }
 
     public static void initialize() {

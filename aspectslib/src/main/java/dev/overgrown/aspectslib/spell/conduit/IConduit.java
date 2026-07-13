@@ -4,15 +4,14 @@ import dev.overgrown.aspectslib.spell.Spell;
 import dev.overgrown.aspectslib.spell.SpellContext;
 import dev.overgrown.aspectslib.spell.SpellRegistry;
 import dev.overgrown.aspectslib.spell.modifier.SpellModifier;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.Identifier;
-
 import java.util.List;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * A {@code Conduit} is the only type of item through which spells can be cast.
- * Any {@link net.minecraft.item.Item} implementation may
+ * Any {@link net.minecraft.world.item.Item} implementation may
  * become a conduit by implementing this interface.
  *
  * <h3>Contract</h3>
@@ -54,14 +53,14 @@ public interface IConduit {
      * Returns the identifier of the spell stored/bound to this conduit, or
      * {@code null} if none.
      */
-    Identifier getStoredSpellId(ItemStack stack);
+    ResourceLocation getStoredSpellId(ItemStack stack);
 
     /**
      * Resolves the stored spell identifier against the {@link SpellRegistry} and
      * returns the {@link Spell} instance, or {@code null} when not found.
      */
     default Spell getStoredSpell(ItemStack stack) {
-        Identifier id = getStoredSpellId(stack);
+        ResourceLocation id = getStoredSpellId(stack);
         if (id == null) return null;
         return SpellRegistry.get(id).orElse(null);
     }

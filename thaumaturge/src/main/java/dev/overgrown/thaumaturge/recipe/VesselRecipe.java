@@ -2,32 +2,31 @@ package dev.overgrown.thaumaturge.recipe;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import net.minecraft.inventory.Inventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.recipe.Ingredient;
-import net.minecraft.recipe.Recipe;
-import net.minecraft.recipe.RecipeSerializer;
-import net.minecraft.recipe.RecipeType;
-import net.minecraft.registry.DynamicRegistryManager;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.JsonHelper;
-import net.minecraft.util.collection.DefaultedList;
-import net.minecraft.world.World;
-
 import java.util.HashMap;
 import java.util.Map;
+import net.minecraft.core.NonNullList;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.GsonHelper;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.Level;
 
-public class VesselRecipe implements Recipe<Inventory> {
-    private final Identifier id;
-    private final Map<Identifier, Integer> aspects;
+public class VesselRecipe implements Recipe<Container> {
+    private final ResourceLocation id;
+    private final Map<ResourceLocation, Integer> aspects;
     private final ItemStack catalyst;
     private final boolean consumesCatalyst;
     private final ItemStack output;
 
-    public VesselRecipe(Identifier id, Map<Identifier, Integer> aspects, ItemStack catalyst, boolean consumesCatalyst, ItemStack output) {
+    public VesselRecipe(ResourceLocation id, Map<ResourceLocation, Integer> aspects, ItemStack catalyst, boolean consumesCatalyst, ItemStack output) {
         this.id = id;
         this.aspects = aspects;
         this.catalyst = catalyst;
@@ -35,7 +34,7 @@ public class VesselRecipe implements Recipe<Inventory> {
         this.output = output;
     }
 
-    public Map<Identifier, Integer> getAspects() {
+    public Map<ResourceLocation, Integer> getAspects() {
         return aspects;
     }
 
@@ -48,33 +47,33 @@ public class VesselRecipe implements Recipe<Inventory> {
     }
 
     @Override
-    public boolean matches(Inventory inventory, World world) {
+    public boolean matches(Container inventory, Level world) {
         return false;
     }
 
     @Override
-    public DefaultedList<Ingredient> getIngredients() {
+    public NonNullList<Ingredient> getIngredients() {
         // Return actual ingredients if needed
-        return DefaultedList.of();
+        return NonNullList.create();
     }
 
     @Override
-    public ItemStack craft(Inventory inventory, DynamicRegistryManager registryManager) {
+    public ItemStack assemble(Container inventory, RegistryAccess registryManager) {
         return output.copy();
     }
 
     @Override
-    public boolean fits(int width, int height) {
+    public boolean canCraftInDimensions(int width, int height) {
         return false;
     }
 
     @Override
-    public ItemStack getOutput(DynamicRegistryManager registryManager) {
+    public ItemStack getResultItem(RegistryAccess registryManager) {
         return output;
     }
 
     @Override
-    public Identifier getId() {
+    public ResourceLocation getId() {
         return id;
     }
 
@@ -97,11 +96,11 @@ public class VesselRecipe implements Recipe<Inventory> {
         public static final Serializer INSTANCE = new Serializer();
 
         @Override
-        public VesselRecipe read(Identifier id, JsonObject json) {
-            Map<Identifier, Integer> aspects = new HashMap<>();
-            JsonObject aspectsJson = JsonHelper.getObject(json, "aspects");
+        public VesselRecipe fromJson(ResourceLocation id, JsonObject json) {
+            Map<ResourceLocation, Integer> aspects = new HashMap<>();
+            JsonObject aspectsJson = GsonHelper.getAsJsonObject(json, "aspects");
             aspectsJson.entrySet().forEach(entry -> {
-                    Identifier identifier = Identifier.tryParse(entry.getKey());
+                    ResourceLocation identifier = ResourceLocation.tryParse(entry.getKey());
                     if (identifier == null) { throw new IllegalArgumentException(entry.getKey() + " is not an identifier");}
                     aspects.put(identifier, entry.getValue().getAsInt())
                     ;});
@@ -111,32 +110,32 @@ public class VesselRecipe implements Recipe<Inventory> {
                 JsonElement catalystElement = json.get("catalyst");
                 if (catalystElement.isJsonPrimitive()) {
                     // Handle string format
-                    String catalystId = JsonHelper.asString(catalystElement, "catalyst");
-                    Item item = Registries.ITEM.get(new Identifier(catalystId));
+                    String catalystId = GsonHelper.convertToString(catalystElement, "catalyst");
+                    Item item = BuiltInRegistries.ITEM.get(new ResourceLocation(catalystId));
                     catalyst = new ItemStack(item, 1);
                 } else if (catalystElement.isJsonObject()) {
                     // Handle object format
                     JsonObject catalystObj = catalystElement.getAsJsonObject();
-                    Item item = JsonHelper.getItem(catalystObj, "item");
-                    int count = JsonHelper.getInt(catalystObj, "count", 1);
+                    Item item = GsonHelper.getAsItem(catalystObj, "item");
+                    int count = GsonHelper.getAsInt(catalystObj, "count", 1);
                     catalyst = new ItemStack(item, count);
                 }
             }
 
-            boolean consumesCatalyst = JsonHelper.getBoolean(json, "consumes_catalyst", false);
+            boolean consumesCatalyst = GsonHelper.getAsBoolean(json, "consumes_catalyst", false);
 
             // Handle output
             ItemStack output;
             JsonElement outputElement = json.get("output");
             if (outputElement.isJsonObject()) {
                 JsonObject outputObj = outputElement.getAsJsonObject();
-                Item item = JsonHelper.getItem(outputObj, "item");
-                int count = JsonHelper.getInt(outputObj, "count", 1);
+                Item item = GsonHelper.getAsItem(outputObj, "item");
+                int count = GsonHelper.getAsInt(outputObj, "count", 1);
                 output = new ItemStack(item, count);
             } else {
                 // Handle string format
-                String outputId = JsonHelper.asString(outputElement, "output");
-                Item item = Registries.ITEM.get(new Identifier(outputId));
+                String outputId = GsonHelper.convertToString(outputElement, "output");
+                Item item = BuiltInRegistries.ITEM.get(new ResourceLocation(outputId));
                 output = new ItemStack(item, 1);
             }
 
@@ -144,31 +143,31 @@ public class VesselRecipe implements Recipe<Inventory> {
         }
 
         @Override
-        public VesselRecipe read(Identifier id, PacketByteBuf buf) {
-            Map<Identifier, Integer> aspects = new HashMap<>();
+        public VesselRecipe fromNetwork(ResourceLocation id, FriendlyByteBuf buf) {
+            Map<ResourceLocation, Integer> aspects = new HashMap<>();
             int aspectCount = buf.readVarInt();
             for (int i = 0; i < aspectCount; i++) {
-                aspects.put(new Identifier(buf.readString()), buf.readVarInt());
+                aspects.put(new ResourceLocation(buf.readUtf()), buf.readVarInt());
             }
 
-            ItemStack catalyst = buf.readItemStack();
+            ItemStack catalyst = buf.readItem();
             boolean consumesCatalyst = buf.readBoolean();
-            ItemStack output = buf.readItemStack();
+            ItemStack output = buf.readItem();
 
             return new VesselRecipe(id, aspects, catalyst, consumesCatalyst, output);
         }
 
         @Override
-        public void write(PacketByteBuf buf, VesselRecipe recipe) {
+        public void toNetwork(FriendlyByteBuf buf, VesselRecipe recipe) {
             buf.writeVarInt(recipe.aspects.size());
-            for (Map.Entry<Identifier, Integer> entry : recipe.aspects.entrySet()) {
-                buf.writeString(entry.getKey().toString());
+            for (Map.Entry<ResourceLocation, Integer> entry : recipe.aspects.entrySet()) {
+                buf.writeUtf(entry.getKey().toString());
                 buf.writeVarInt(entry.getValue());
             }
 
-            buf.writeItemStack(recipe.catalyst);
+            buf.writeItem(recipe.catalyst);
             buf.writeBoolean(recipe.consumesCatalyst);
-            buf.writeItemStack(recipe.output);
+            buf.writeItem(recipe.output);
         }
     }
 }

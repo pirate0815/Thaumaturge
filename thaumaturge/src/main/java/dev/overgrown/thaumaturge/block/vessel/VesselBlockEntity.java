@@ -8,26 +8,26 @@ import dev.overgrown.thaumaturge.block.api.AspectContainer;
 import dev.overgrown.thaumaturge.data_generator.ModItemTags;
 import dev.overgrown.thaumaturge.registry.ModBlocks;
 import dev.overgrown.thaumaturge.recipe.VesselRecipe;
-import net.minecraft.util.Identifier;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.network.listener.ClientPlayPacketListener;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 
 public class VesselBlockEntity extends BlockEntity implements AspectContainer {
     public final static int MAX_SLUDGE_AMOUNT = 96;
@@ -56,18 +56,18 @@ public class VesselBlockEntity extends BlockEntity implements AspectContainer {
     }
 
 
-    public static void serverTick(World world, BlockPos pos, BlockState state, VesselBlockEntity blockEntity) {
-        ServerWorld serverWorld = (ServerWorld) world;
+    public static void serverTick(Level world, BlockPos pos, BlockState state, VesselBlockEntity blockEntity) {
+        ServerLevel serverWorld = (ServerLevel) world;
 
         // Check if water level is 0 and there are aspects
-        int waterLevel = state.get(VesselBlock.WATER_LEVEL);
+        int waterLevel = state.getValue(VesselBlock.WATER_LEVEL);
         if (waterLevel == 0 && !blockEntity.aspects.isEmpty()) {
             blockEntity.convertAspectsToVitium(serverWorld, pos);
         }
 
         if (blockEntity.isBoiling() && waterLevel > 0) {
-            if (world.getTime() % 10 == 0) {
-                ((ServerWorld) world).spawnParticles(ParticleTypes.BUBBLE_POP,
+            if (world.getGameTime() % 10 == 0) {
+                ((ServerLevel) world).sendParticles(ParticleTypes.BUBBLE_POP,
                         pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5,
                         1, 0.1, 0.0, 0.1, 0.05);
             }
@@ -82,12 +82,12 @@ public class VesselBlockEntity extends BlockEntity implements AspectContainer {
         }
 
         // Process Aspect Reaction
-        if (world.getTime() % 20 == blockEntity.tickOffset && waterLevel > 0) {
+        if (world.getGameTime() % 20 == blockEntity.tickOffset && waterLevel > 0) {
             blockEntity.aspectReaction(serverWorld);
         }
     }
 
-    protected void convertAspectsToVitium(ServerWorld world, BlockPos pos) {
+    protected void convertAspectsToVitium(ServerLevel world, BlockPos pos) {
         // Calculate total aspects
         int totalAspects = this.aspects.getTotalAspectLevel() + sludgeAspects.getTotalAspectLevel();
 
@@ -105,23 +105,23 @@ public class VesselBlockEntity extends BlockEntity implements AspectContainer {
         this.processTime = 0;
 
         // Visual and sound effects
-        world.spawnParticles(ParticleTypes.SMOKE,
+        world.sendParticles(ParticleTypes.SMOKE,
                 pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5,
                 10, 0.2, 0.2, 0.2, 0.0);
-        world.playSound(null, pos, SoundEvents.BLOCK_LAVA_EXTINGUISH,
-                SoundCategory.BLOCKS, 1.0f, 1.0f);
+        world.playSound(null, pos, SoundEvents.LAVA_EXTINGUISH,
+                SoundSource.BLOCKS, 1.0f, 1.0f);
 
-        markDirty();
+        setChanged();
         syncToClient();
     }
 
-    public void processItemForAspects(ServerWorld world) {
+    public void processItemForAspects(ServerLevel world) {
 
         if (processItems == ItemStack.EMPTY) return;
 
         AspectData aspectData = AspectsAPI.getAspectData(processItems);
         if (!aspectData.isEmpty()) {
-            boolean noSludge = processItems.isIn(ModItemTags.VESSEL_NO_SLUDGE);
+            boolean noSludge = processItems.is(ModItemTags.VESSEL_NO_SLUDGE);
             for (var entry : aspectData.getMap().object2IntEntrySet()) {
                 int totalAmount = entry.getIntValue();
                 if (noSludge) {
@@ -140,25 +140,25 @@ public class VesselBlockEntity extends BlockEntity implements AspectContainer {
             if (processItems.getCount() <= 1) {
                 processItems = ItemStack.EMPTY;
             } else {
-                processItems.decrement(1);
+                processItems.shrink(1);
             }
         } else {
-            ItemEntity itemEntity = new ItemEntity(world, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, processItems.copy());
-            world.spawnEntity(itemEntity);
+            ItemEntity itemEntity = new ItemEntity(world, worldPosition.getX() + 0.5, worldPosition.getY() + 1.0, worldPosition.getZ() + 0.5, processItems.copy());
+            world.addFreshEntity(itemEntity);
             processItems = ItemStack.EMPTY;
         }
-        markDirty();
+        setChanged();
         syncToClient();
     }
 
     public ItemStack addItem(ItemStack stack) {
-        World world = getWorld();
+        Level world = getLevel();
         if (world == null) return stack;
 
         boolean isCatalyst = world.getRecipeManager()
-                .listAllOfType(VesselRecipe.Type.INSTANCE)
+                .getAllRecipesFor(VesselRecipe.Type.INSTANCE)
                 .stream()
-                .anyMatch(recipe -> ItemStack.areItemsEqual(recipe.getCatalyst(), stack));
+                .anyMatch(recipe -> ItemStack.isSameItem(recipe.getCatalyst(), stack));
 
         if (isCatalyst) {
             boolean recipeMatched = tryCraftWithCatalystDropped(stack);
@@ -171,10 +171,10 @@ public class VesselBlockEntity extends BlockEntity implements AspectContainer {
             }
         }
 
-        if (ItemStack.canCombine(stack, processItems)) {
-            int sizeChange = Math.min(processItems.getMaxCount() - processItems.getCount(), stack.getCount());
+        if (ItemStack.isSameItemSameTags(stack, processItems)) {
+            int sizeChange = Math.min(processItems.getMaxStackSize() - processItems.getCount(), stack.getCount());
             if (sizeChange > 0) {
-                processItems.increment(sizeChange);
+                processItems.grow(sizeChange);
                 int newSizeStack = stack.getCount() - sizeChange;
                 return newSizeStack > 0 ? stack.copyWithCount(newSizeStack) : ItemStack.EMPTY;
             }
@@ -188,33 +188,33 @@ public class VesselBlockEntity extends BlockEntity implements AspectContainer {
 
 
     public boolean tryCraftWithCatalystDropped(ItemStack catalystStack) {
-        World world = getWorld();
+        Level world = getLevel();
         if (world == null) return false;
         if (sludgeAspects.getTotalAspectLevel() >= MAX_SLUDGE_AMOUNT) {return false;}
 
         boolean shouldConsume = tryCraftWithCatalyst(catalystStack);
         if (!shouldConsume && world.getRecipeManager()
-                .listAllOfType(VesselRecipe.Type.INSTANCE)
+                .getAllRecipesFor(VesselRecipe.Type.INSTANCE)
                 .stream()
-                .anyMatch(recipe -> ItemStack.areItemsEqual(recipe.getCatalyst(), catalystStack) &&
+                .anyMatch(recipe -> ItemStack.isSameItem(recipe.getCatalyst(), catalystStack) &&
                         recipe.getAspects().entrySet().stream()
                                 .allMatch(entry -> aspects.getAspectLevel(entry.getKey()) >= entry.getValue()))) {
-            ItemEntity catalystEntity = new ItemEntity(world, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, catalystStack.copy());
-            world.spawnEntity(catalystEntity);
+            ItemEntity catalystEntity = new ItemEntity(world, worldPosition.getX() + 0.5, worldPosition.getY() + 1.0, worldPosition.getZ() + 0.5, catalystStack.copy());
+            world.addFreshEntity(catalystEntity);
             return true;
         }
         return shouldConsume;
     }
 
     public boolean tryCraftWithCatalyst(ItemStack catalystStack) {
-        World world = getWorld();
+        Level world = getLevel();
         if (world == null) return false;
         if (sludgeAspects.getTotalAspectLevel() >= MAX_SLUDGE_AMOUNT) {return false;}
 
         Optional<VesselRecipe> match = world.getRecipeManager()
-                .listAllOfType(VesselRecipe.Type.INSTANCE)
+                .getAllRecipesFor(VesselRecipe.Type.INSTANCE)
                 .stream()
-                .filter(recipe -> ItemStack.areItemsEqual(recipe.getCatalyst(), catalystStack))
+                .filter(recipe -> ItemStack.isSameItem(recipe.getCatalyst(), catalystStack))
                 .filter(recipe -> recipe.getAspects().entrySet().stream()
                         .allMatch(entry -> aspects.getAspectLevel(entry.getKey()) >= entry.getValue()))
                 .findFirst();
@@ -226,26 +226,26 @@ public class VesselBlockEntity extends BlockEntity implements AspectContainer {
                 aspects.modifyAspectLevel(aspect, -amount);
             });
 
-            ItemStack output = recipe.getOutput(world.getRegistryManager()).copy();
-            ItemEntity result = new ItemEntity(world, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, output);
-            world.spawnEntity(result);
+            ItemStack output = recipe.getResultItem(world.registryAccess()).copy();
+            ItemEntity result = new ItemEntity(world, worldPosition.getX() + 0.5, worldPosition.getY() + 1.0, worldPosition.getZ() + 0.5, output);
+            world.addFreshEntity(result);
 
-            BlockState state = world.getBlockState(pos);
+            BlockState state = world.getBlockState(worldPosition);
             if (state.getBlock() instanceof VesselBlock && world.random.nextFloat() < 0.3f) {
-                int waterLevel = state.get(VesselBlock.WATER_LEVEL);
+                int waterLevel = state.getValue(VesselBlock.WATER_LEVEL);
                 if (waterLevel > 0) {
-                    world.setBlockState(pos, state.with(VesselBlock.WATER_LEVEL, waterLevel - 1));
+                    world.setBlockAndUpdate(worldPosition, state.setValue(VesselBlock.WATER_LEVEL, waterLevel - 1));
                 }
             }
 
-            markDirty();
+            setChanged();
             syncToClient();
             return recipe.consumesCatalyst();
         }
         return false;
     }
 
-    protected void aspectReaction(ServerWorld world) {
+    protected void aspectReaction(ServerLevel world) {
 
         List<AspectReaction> reactions = ((AspectReactionHolder.Provider) world.getServer()).
                 thaumaturge$getAspectReactionHolder().getPossibleReactions(temperature, aspects);
@@ -260,23 +260,23 @@ public class VesselBlockEntity extends BlockEntity implements AspectContainer {
         for (var output : reaction.output) {
             aspects.modifyAspectLevel(output, 1);
         }
-        markDirty();
+        setChanged();
         syncToClient();
     }
 
 
     @Override
-    public Set<Identifier> getAspects() {
+    public Set<ResourceLocation> getAspects() {
         return aspects.getAspects();
     }
 
     @Override
-    public int getAspectLevel(@NotNull Identifier aspect) {
+    public int getAspectLevel(@NotNull ResourceLocation aspect) {
         return aspects.getAspectLevel(aspect);
     }
 
     @Override
-    public @Nullable Integer getDesiredAspectLeve(@NotNull Identifier aspect) {
+    public @Nullable Integer getDesiredAspectLeve(@NotNull ResourceLocation aspect) {
         return null;
     }
 
@@ -286,35 +286,35 @@ public class VesselBlockEntity extends BlockEntity implements AspectContainer {
     }
 
     @Override
-    public int getReducibleAspectLevel(@NotNull Identifier aspect) {
+    public int getReducibleAspectLevel(@NotNull ResourceLocation aspect) {
         return getAspectLevel(aspect);
     }
 
     @Override
-    public void reduceAspectLevel(@NotNull Identifier aspect, int amount) {
+    public void reduceAspectLevel(@NotNull ResourceLocation aspect, int amount) {
         aspects.modifyAspectLevel(aspect, -amount);
-        markDirty();
+        setChanged();
         syncToClient();
     }
 
     @Override
-    public int increaseAspectLevel(@NotNull Identifier aspect, int amount) {
+    public int increaseAspectLevel(@NotNull ResourceLocation aspect, int amount) {
         aspects.modifyAspectLevel(aspect, amount);
-        markDirty();
+        setChanged();
         syncToClient();
         return amount;
 
     }
 
     private void syncToClient() {
-        if (world != null && !world.isClient) {
-            world.updateListeners(pos, getCachedState(), getCachedState(), Block.NOTIFY_LISTENERS);
+        if (level != null && !level.isClientSide) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
     }
 
     public void setTemperature(int temperature) {
         this.temperature = temperature;
-        markDirty();
+        setChanged();
     }
 
     public int getTemperature() {
@@ -326,28 +326,28 @@ public class VesselBlockEntity extends BlockEntity implements AspectContainer {
     }
 
     @Override
-    public void writeNbt(NbtCompound nbt) {
-        super.writeNbt(nbt);
+    public void saveAdditional(CompoundTag nbt) {
+        super.saveAdditional(nbt);
 
-        nbt.put("ProcessItems", processItems.writeNbt(new NbtCompound()));
+        nbt.put("ProcessItems", processItems.save(new CompoundTag()));
 
-        NbtCompound aspectsNbt = aspects.toCompound();
+        CompoundTag aspectsNbt = aspects.toCompound();
         nbt.put("Aspects", aspectsNbt);
-        NbtCompound sludgeAspectsNbt = sludgeAspects.toCompound();
+        CompoundTag sludgeAspectsNbt = sludgeAspects.toCompound();
         nbt.put("SludgeAspects", sludgeAspectsNbt);
         nbt.putInt("Temperature", temperature);
         nbt.putInt("ProcessTime", processTime);
     }
 
     @Override
-    public void readNbt(NbtCompound nbt) {
-        super.readNbt(nbt);
-        processItems = nbt.contains("ProcessItems") ? ItemStack.fromNbt(nbt.getCompound("ProcessItems")) : ItemStack.EMPTY;
+    public void load(CompoundTag nbt) {
+        super.load(nbt);
+        processItems = nbt.contains("ProcessItems") ? ItemStack.of(nbt.getCompound("ProcessItems")) : ItemStack.EMPTY;
 
-        NbtCompound aspectsNbt = nbt.getCompound("Aspects");
+        CompoundTag aspectsNbt = nbt.getCompound("Aspects");
         aspects.fromNbt(aspectsNbt);
 
-        NbtCompound sludgeAspectsNbt = nbt.getCompound("SludgeAspects");
+        CompoundTag sludgeAspectsNbt = nbt.getCompound("SludgeAspects");
         sludgeAspects.fromNbt(sludgeAspectsNbt);
 
         temperature = nbt.getInt("Temperature");
@@ -356,14 +356,14 @@ public class VesselBlockEntity extends BlockEntity implements AspectContainer {
 
     @Nullable
     @Override
-    public Packet<ClientPlayPacketListener> toUpdatePacket() {
-        return BlockEntityUpdateS2CPacket.create(this);
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
     }
 
     @Override
-    public NbtCompound toInitialChunkDataNbt() {
-        NbtCompound nbt = new NbtCompound();
-        this.writeNbt(nbt);
+    public CompoundTag getUpdateTag() {
+        CompoundTag nbt = new CompoundTag();
+        this.saveAdditional(nbt);
         return nbt;
     }
 
@@ -375,20 +375,20 @@ public class VesselBlockEntity extends BlockEntity implements AspectContainer {
         if (processItems == ItemStack.EMPTY) return Optional.empty();
         ItemStack itemStack = processItems;
         processItems = ItemStack.EMPTY;
-        markDirty();
+        setChanged();
         syncToClient();
         return Optional.ofNullable(itemStack);
     }
 
     public AspectMap removeSludge() {
         AspectMap map = new AspectMap();
-        for (Identifier aspect : aspects.getAspects()) {
+        for (ResourceLocation aspect : aspects.getAspects()) {
             int amount = sludgeAspects.getAspectLevel(aspect);
             int delta = amount / 3;
             map.setAspectLevel(aspect, amount);
             sludgeAspects.modifyAspectLevel(aspect, -delta);
         }
-        markDirty();
+        setChanged();
         syncToClient();
         return map;
     }

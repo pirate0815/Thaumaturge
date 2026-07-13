@@ -3,7 +3,7 @@ package dev.overgrown.aspectslib.spell.modifier;
 import dev.overgrown.aspectslib.AspectsLib;
 import dev.overgrown.aspectslib.spell.SpellContext;
 import dev.overgrown.aspectslib.spell.SpellMetadata;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Stable modifier: Slightly increases stability and reduces misfire chance.
@@ -13,7 +13,7 @@ import net.minecraft.util.Identifier;
 public final class StableModifier implements SpellModifier {
 
     @Override
-    public Identifier getId() {
+    public ResourceLocation getId() {
         return AspectsLib.identifier("stable");
     }
 

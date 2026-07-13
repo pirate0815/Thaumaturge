@@ -4,26 +4,25 @@ import dev.overgrown.aspectslib.AspectsLib;
 import dev.overgrown.aspectslib.spell.cost.SpellDuration;
 import dev.overgrown.aspectslib.spell.cost.SpellRange;
 import dev.overgrown.thaumaturge.spell.component.GauntletSpellEffect;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.Identifier;
-
 import java.util.Map;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 
 /**
  * Victus (Heal) — Heals the target, damaging undead targets instead.
  */
 public class VictusEffect implements GauntletSpellEffect {
 
-    private static final Identifier ID = AspectsLib.identifier("victus");
+    private static final ResourceLocation ID = AspectsLib.identifier("victus");
 
     @Override
-    public Identifier getAspectId() {
+    public ResourceLocation getAspectId() {
         return ID;
     }
 
     @Override
-    public Map<Identifier, Integer> getAspectIntensities() {
+    public Map<ResourceLocation, Integer> getAspectIntensities() {
         return Map.of(ID, 5);
     }
 
@@ -44,9 +43,9 @@ public class VictusEffect implements GauntletSpellEffect {
 
         for (Entity target : ctx.entityTargets()) {
             if (target instanceof LivingEntity living) {
-                if (living.isUndead()) {
+                if (living.isInvertedHealAndHarm()) {
                     // Undead take damage from healing magic
-                    living.damage(ctx.world().getDamageSources().magic(), amount);
+                    living.hurt(ctx.world().damageSources().magic(), amount);
                 } else {
                     living.heal(amount);
                 }

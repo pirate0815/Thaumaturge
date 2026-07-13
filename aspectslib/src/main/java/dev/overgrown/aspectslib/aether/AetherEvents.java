@@ -4,12 +4,11 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerChunkManager;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.world.chunk.WorldChunk;
-
+import net.minecraft.server.level.ServerChunkCache;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.LevelChunk;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -22,7 +21,7 @@ public class AetherEvents {
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             // Process Aether recovery every 5 seconds (100 ticks) for performance
-            if (server.getTicks() % 100 == 0) {
+            if (server.getTickCount() % 100 == 0) {
                 processAetherRecovery(server);
             }
         });
@@ -33,11 +32,11 @@ public class AetherEvents {
     }
 
     private static void processAetherRecovery(MinecraftServer server) {
-        for (ServerWorld world : server.getWorlds()) {
+        for (ServerLevel world : server.getAllLevels()) {
             // Only process loaded chunks for performance
-            List<WorldChunk> loadedChunks = getLoadedChunks(world);
+            List<LevelChunk> loadedChunks = getLoadedChunks(world);
 
-            for (WorldChunk chunk : loadedChunks) {
+            for (LevelChunk chunk : loadedChunks) {
                 ChunkPos chunkPos = chunk.getPos();
                 AetherChunkData chunkData = AetherManager.getAetherData(world, chunkPos);
                 chunkData.recoverAether();
@@ -45,13 +44,13 @@ public class AetherEvents {
         }
     }
 
-    private static List<WorldChunk> getLoadedChunks(ServerWorld world) {
-        List<WorldChunk> chunks = new ArrayList<>();
-        ServerChunkManager chunkManager = world.getChunkManager();
+    private static List<LevelChunk> getLoadedChunks(ServerLevel world) {
+        List<LevelChunk> chunks = new ArrayList<>();
+        ServerChunkCache chunkManager = world.getChunkSource();
 
-        for (ServerPlayerEntity player : world.getPlayers()) {
-            ChunkPos chunkPos = player.getChunkPos();
-            WorldChunk chunk = chunkManager.getWorldChunk(chunkPos.x, chunkPos.z);
+        for (ServerPlayer player : world.players()) {
+            ChunkPos chunkPos = player.chunkPosition();
+            LevelChunk chunk = chunkManager.getChunkNow(chunkPos.x, chunkPos.z);
             if (chunk != null && !chunks.contains(chunk)) {
                 chunks.add(chunk);
             }

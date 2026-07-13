@@ -1,18 +1,18 @@
 package dev.overgrown.thaumaturge.client.render;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.overgrown.thaumaturge.block.jar.JarBlockEntity;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.block.entity.BlockEntityRenderer;
-import net.minecraft.client.render.block.entity.BlockEntityRendererFactory;
-import net.minecraft.client.texture.Sprite;
-import net.minecraft.client.texture.SpriteAtlasTexture;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
 
 @Environment(EnvType.CLIENT)
@@ -30,29 +30,29 @@ public class JarBlockEntityRenderer implements BlockEntityRenderer<JarBlockEntit
     private static final int GREEN = 102;
     private static final int BLUE = 204;
 
-    private static final Sprite fluidSprite = MinecraftClient.getInstance()
-            .getSpriteAtlas(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE)
-            .apply(new Identifier("thaumaturge", "block/jar_fluid"));
-    private static final Sprite sealSprite = MinecraftClient.getInstance()
-            .getSpriteAtlas(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE)
-            .apply(new Identifier("thaumaturge", "block/jar_seal"));
+    private static final TextureAtlasSprite fluidSprite = Minecraft.getInstance()
+            .getTextureAtlas(TextureAtlas.LOCATION_BLOCKS)
+            .apply(new ResourceLocation("thaumaturge", "block/jar_fluid"));
+    private static final TextureAtlasSprite sealSprite = Minecraft.getInstance()
+            .getTextureAtlas(TextureAtlas.LOCATION_BLOCKS)
+            .apply(new ResourceLocation("thaumaturge", "block/jar_seal"));
 
 
 
-    public JarBlockEntityRenderer(BlockEntityRendererFactory.Context context) {}
+    public JarBlockEntityRenderer(BlockEntityRendererProvider.Context context) {}
 
 
     @Override
-    public void render(JarBlockEntity entity, float tickDelta, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay) {
+    public void render(JarBlockEntity entity, float tickDelta, PoseStack matrices, MultiBufferSource vertexConsumers, int light, int overlay) {
         if (entity == null ) {return;}
-        int level = entity.getLevel();
+        int level = entity.getAspectLevel();
 
-        matrices.push();
-        float endY = START_Y + (((float) level) / (float) entity.getMaxLevel()) * CONTAINER_HEIGHT;
+        matrices.pushPose();
+        float endY = START_Y + (((float) level) / (float) entity.getAspectMaxLevel()) * CONTAINER_HEIGHT;
         matrices.translate(0,0,0);
 
-        VertexConsumer vertexConsumer = vertexConsumers.getBuffer(ModRenderLayers.getTranslucent());
-        Matrix4f matrix = matrices.peek().getPositionMatrix();
+        VertexConsumer vertexConsumer = vertexConsumers.getBuffer(ModRenderLayers.translucent());
+        Matrix4f matrix = matrices.last().pose();
 
 
 
@@ -62,57 +62,57 @@ public class JarBlockEntityRenderer implements BlockEntityRenderer<JarBlockEntit
         float maxV;
 
         if (level > 0) {
-            minU = fluidSprite.getMinU();
-            maxU = fluidSprite.getMaxU();
-            minV = fluidSprite.getMinV();
-            maxV = fluidSprite.getMaxV();
+            minU = fluidSprite.getU0();
+            maxU = fluidSprite.getU1();
+            minV = fluidSprite.getV0();
+            maxV = fluidSprite.getV1();
             // Top Surface
-            vertexConsumer.vertex(matrix, START_XZ, endY, END_XZ).color(RED, GREEN, BLUE, ALPHA).texture(minU, maxV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, 1, 0).next();
-            vertexConsumer.vertex(matrix, END_XZ, endY, END_XZ).color(RED, GREEN, BLUE, ALPHA).texture(maxU, maxV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, 1, 0).next();
-            vertexConsumer.vertex(matrix, END_XZ, endY, START_XZ).color(RED, GREEN, BLUE, ALPHA).texture(maxU, minV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, 1, 0).next();
-            vertexConsumer.vertex(matrix, START_XZ, endY, START_XZ).color(RED, GREEN, BLUE, ALPHA).texture(minU, minV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, 1, 0).next();
+            vertexConsumer.vertex(matrix, START_XZ, endY, END_XZ).color(RED, GREEN, BLUE, ALPHA).uv(minU, maxV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, 1, 0).endVertex();
+            vertexConsumer.vertex(matrix, END_XZ, endY, END_XZ).color(RED, GREEN, BLUE, ALPHA).uv(maxU, maxV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, 1, 0).endVertex();
+            vertexConsumer.vertex(matrix, END_XZ, endY, START_XZ).color(RED, GREEN, BLUE, ALPHA).uv(maxU, minV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, 1, 0).endVertex();
+            vertexConsumer.vertex(matrix, START_XZ, endY, START_XZ).color(RED, GREEN, BLUE, ALPHA).uv(minU, minV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, 1, 0).endVertex();
 
             // Bottom Surface
-            vertexConsumer.vertex(matrix, START_XZ, START_Y, START_XZ).color(RED, GREEN, BLUE, ALPHA).texture(minU, minV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, -1, 0).next();
-            vertexConsumer.vertex(matrix, END_XZ, START_Y, START_XZ).color(RED, GREEN, BLUE, ALPHA).texture(maxU, minV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, -1, 0).next();
-            vertexConsumer.vertex(matrix, END_XZ, START_Y, END_XZ).color(RED, GREEN, BLUE, ALPHA).texture(maxU, maxV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, -1, 0).next();
-            vertexConsumer.vertex(matrix, START_XZ, START_Y, END_XZ).color(RED, GREEN, BLUE, ALPHA).texture(minU, maxV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, -1, 0).next();
+            vertexConsumer.vertex(matrix, START_XZ, START_Y, START_XZ).color(RED, GREEN, BLUE, ALPHA).uv(minU, minV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, -1, 0).endVertex();
+            vertexConsumer.vertex(matrix, END_XZ, START_Y, START_XZ).color(RED, GREEN, BLUE, ALPHA).uv(maxU, minV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, -1, 0).endVertex();
+            vertexConsumer.vertex(matrix, END_XZ, START_Y, END_XZ).color(RED, GREEN, BLUE, ALPHA).uv(maxU, maxV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, -1, 0).endVertex();
+            vertexConsumer.vertex(matrix, START_XZ, START_Y, END_XZ).color(RED, GREEN, BLUE, ALPHA).uv(minU, maxV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, -1, 0).endVertex();
 
             // North Surface
-            vertexConsumer.vertex(matrix, START_XZ, START_Y, END_XZ).color(RED, GREEN, BLUE, ALPHA).texture(minU, minV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, 0, 1).next();
-            vertexConsumer.vertex(matrix, END_XZ, START_Y, END_XZ).color(RED, GREEN, BLUE, ALPHA).texture(maxU, minV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, 0, 1).next();
-            vertexConsumer.vertex(matrix, END_XZ, endY, END_XZ).color(RED, GREEN, BLUE, ALPHA).texture(maxU, minV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, 0, 1).next();
-            vertexConsumer.vertex(matrix, START_XZ, endY, END_XZ).color(RED, GREEN, BLUE, ALPHA).texture(minU, minV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, 0, 1).next();
+            vertexConsumer.vertex(matrix, START_XZ, START_Y, END_XZ).color(RED, GREEN, BLUE, ALPHA).uv(minU, minV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, 0, 1).endVertex();
+            vertexConsumer.vertex(matrix, END_XZ, START_Y, END_XZ).color(RED, GREEN, BLUE, ALPHA).uv(maxU, minV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, 0, 1).endVertex();
+            vertexConsumer.vertex(matrix, END_XZ, endY, END_XZ).color(RED, GREEN, BLUE, ALPHA).uv(maxU, minV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, 0, 1).endVertex();
+            vertexConsumer.vertex(matrix, START_XZ, endY, END_XZ).color(RED, GREEN, BLUE, ALPHA).uv(minU, minV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, 0, 1).endVertex();
 
             // South Surface
-            vertexConsumer.vertex(matrix, START_XZ, endY, START_XZ).color(RED, GREEN, BLUE, ALPHA).texture(minU, minV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, 0, -1).next();
-            vertexConsumer.vertex(matrix, END_XZ, endY, START_XZ).color(RED, GREEN, BLUE, ALPHA).texture(maxU, minV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, 0, -1).next();
-            vertexConsumer.vertex(matrix, END_XZ, START_Y, START_XZ).color(RED, GREEN, BLUE, ALPHA).texture(maxU, minV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, 0, -1).next();
-            vertexConsumer.vertex(matrix, START_XZ, START_Y, START_XZ).color(RED, GREEN, BLUE, ALPHA).texture(minU, minV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, 0, -1).next();
+            vertexConsumer.vertex(matrix, START_XZ, endY, START_XZ).color(RED, GREEN, BLUE, ALPHA).uv(minU, minV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, 0, -1).endVertex();
+            vertexConsumer.vertex(matrix, END_XZ, endY, START_XZ).color(RED, GREEN, BLUE, ALPHA).uv(maxU, minV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, 0, -1).endVertex();
+            vertexConsumer.vertex(matrix, END_XZ, START_Y, START_XZ).color(RED, GREEN, BLUE, ALPHA).uv(maxU, minV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, 0, -1).endVertex();
+            vertexConsumer.vertex(matrix, START_XZ, START_Y, START_XZ).color(RED, GREEN, BLUE, ALPHA).uv(minU, minV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, 0, -1).endVertex();
 
             // West Surface
-            vertexConsumer.vertex(matrix, START_XZ, endY, END_XZ).color(RED, GREEN, BLUE, ALPHA).texture(minU, maxV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, 0, -1).next();
-            vertexConsumer.vertex(matrix, START_XZ, endY, START_XZ).color(RED, GREEN, BLUE, ALPHA).texture(minU, minV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, 0, -1).next();
-            vertexConsumer.vertex(matrix, START_XZ, START_Y, START_XZ).color(RED, GREEN, BLUE, ALPHA).texture(maxU, minV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, 0, -1).next();
-            vertexConsumer.vertex(matrix, START_XZ, START_Y, END_XZ).color(RED, GREEN, BLUE, ALPHA).texture(maxU, maxV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, 0, -1).next();
+            vertexConsumer.vertex(matrix, START_XZ, endY, END_XZ).color(RED, GREEN, BLUE, ALPHA).uv(minU, maxV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, 0, -1).endVertex();
+            vertexConsumer.vertex(matrix, START_XZ, endY, START_XZ).color(RED, GREEN, BLUE, ALPHA).uv(minU, minV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, 0, -1).endVertex();
+            vertexConsumer.vertex(matrix, START_XZ, START_Y, START_XZ).color(RED, GREEN, BLUE, ALPHA).uv(maxU, minV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, 0, -1).endVertex();
+            vertexConsumer.vertex(matrix, START_XZ, START_Y, END_XZ).color(RED, GREEN, BLUE, ALPHA).uv(maxU, maxV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, 0, -1).endVertex();
 
             // East Surface
-            vertexConsumer.vertex(matrix, END_XZ, START_Y, END_XZ).color(RED, GREEN, BLUE, ALPHA).texture(minU, maxV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, 0, -1).next();
-            vertexConsumer.vertex(matrix, END_XZ, START_Y, START_XZ).color(RED, GREEN, BLUE, ALPHA).texture(minU, minV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, 0, -1).next();
-            vertexConsumer.vertex(matrix, END_XZ, endY, START_XZ).color(RED, GREEN, BLUE, ALPHA).texture(maxU, minV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, 0, -1).next();
-            vertexConsumer.vertex(matrix, END_XZ, endY, END_XZ).color(RED, GREEN, BLUE, ALPHA).texture(maxU, minV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, 0, -1).next();
+            vertexConsumer.vertex(matrix, END_XZ, START_Y, END_XZ).color(RED, GREEN, BLUE, ALPHA).uv(minU, maxV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, 0, -1).endVertex();
+            vertexConsumer.vertex(matrix, END_XZ, START_Y, START_XZ).color(RED, GREEN, BLUE, ALPHA).uv(minU, minV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, 0, -1).endVertex();
+            vertexConsumer.vertex(matrix, END_XZ, endY, START_XZ).color(RED, GREEN, BLUE, ALPHA).uv(maxU, minV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, 0, -1).endVertex();
+            vertexConsumer.vertex(matrix, END_XZ, endY, END_XZ).color(RED, GREEN, BLUE, ALPHA).uv(maxU, minV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, 0, -1).endVertex();
         }
         if (entity.isSealed()) {
-            minU = sealSprite.getMinU();
-            maxU = sealSprite.getMaxU();
-            minV = sealSprite.getMinV();
-            maxV = sealSprite.getMaxV();
-            vertexConsumer.vertex(matrix, START_XZ, TOP_Y, END_XZ).color(255, 255, 255, 255).texture(minU, maxV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, 1, 0).next();
-            vertexConsumer.vertex(matrix, END_XZ, TOP_Y, END_XZ).color(255, 255, 255, 255).texture(maxU, maxV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, 1, 0).next();
-            vertexConsumer.vertex(matrix, END_XZ, TOP_Y, START_XZ).color(255, 255, 255, 255).texture(maxU, minV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, 1, 0).next();
-            vertexConsumer.vertex(matrix, START_XZ, TOP_Y, START_XZ).color(255, 255, 255, 255).texture(minU, minV).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0, 1, 0).next();
+            minU = sealSprite.getU0();
+            maxU = sealSprite.getU1();
+            minV = sealSprite.getV0();
+            maxV = sealSprite.getV1();
+            vertexConsumer.vertex(matrix, START_XZ, TOP_Y, END_XZ).color(255, 255, 255, 255).uv(minU, maxV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, 1, 0).endVertex();
+            vertexConsumer.vertex(matrix, END_XZ, TOP_Y, END_XZ).color(255, 255, 255, 255).uv(maxU, maxV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, 1, 0).endVertex();
+            vertexConsumer.vertex(matrix, END_XZ, TOP_Y, START_XZ).color(255, 255, 255, 255).uv(maxU, minV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, 1, 0).endVertex();
+            vertexConsumer.vertex(matrix, START_XZ, TOP_Y, START_XZ).color(255, 255, 255, 255).uv(minU, minV).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0, 1, 0).endVertex();
         }
-        matrices.pop();
+        matrices.popPose();
     }
 
 

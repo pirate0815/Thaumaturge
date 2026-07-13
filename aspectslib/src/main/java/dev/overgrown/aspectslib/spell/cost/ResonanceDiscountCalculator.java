@@ -4,9 +4,8 @@ import dev.overgrown.aspectslib.aspects.data.AspectTier;
 import dev.overgrown.aspectslib.aspects.data.AspectTierRegistry;
 import dev.overgrown.aspectslib.resonance.Resonance;
 import dev.overgrown.aspectslib.resonance.ResonanceManager;
-import net.minecraft.util.Identifier;
-
 import java.util.*;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Computes the Resonance discount fraction {@code A} for a spell's Aspect set,
@@ -39,14 +38,14 @@ public final class ResonanceDiscountCalculator {
      * @param atLeyNode  whether the cast origin is at a Ley Node
      * @return discount fraction in [0.0, 0.50]
      */
-    public static double compute(Collection<Identifier> aspectIds, boolean atLeyNode) {
-        List<Identifier> ids = new ArrayList<>(aspectIds);
+    public static double compute(Collection<ResourceLocation> aspectIds, boolean atLeyNode) {
+        List<ResourceLocation> ids = new ArrayList<>(aspectIds);
         double total = 0.0;
 
         for (int i = 0; i < ids.size(); i++) {
             for (int j = i + 1; j < ids.size(); j++) {
-                Identifier a = ids.get(i);
-                Identifier b = ids.get(j);
+                ResourceLocation a = ids.get(i);
+                ResourceLocation b = ids.get(j);
                 total += discountForPair(a, b);
             }
         }
@@ -61,7 +60,7 @@ public final class ResonanceDiscountCalculator {
      * the pair is not Amplifying or is not registered in
      * {@link ResonanceManager}.
      */
-    public static double discountForPair(Identifier a, Identifier b) {
+    public static double discountForPair(ResourceLocation a, ResourceLocation b) {
         // Check if the pair has an AMPLIFYING resonance registered
         List<Resonance> resonancesForA = ResonanceManager.RESONANCE_MAP.getOrDefault(a, List.of());
         boolean amplifying = resonancesForA.stream()
@@ -89,7 +88,7 @@ public final class ResonanceDiscountCalculator {
      * already knows the Aspect set and location.
      */
     public static SpellCostParams.Builder applyTo(SpellCostParams.Builder builder,
-                                                  Collection<Identifier> aspectIds,
+                                                  Collection<ResourceLocation> aspectIds,
                                                   boolean atLeyNode) {
         double discount = compute(aspectIds, atLeyNode);
         return builder.resonanceDiscount(discount);

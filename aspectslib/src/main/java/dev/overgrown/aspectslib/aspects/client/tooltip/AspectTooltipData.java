@@ -1,7 +1,7 @@
 package dev.overgrown.aspectslib.aspects.client.tooltip;
 
 import dev.overgrown.aspectslib.aspects.data.AspectData;
-import net.minecraft.client.item.TooltipData;
+import net.minecraft.world.inventory.tooltip.TooltipComponent;
 
 /**
  * Holds aspect data for tooltip rendering.
@@ -9,5 +9,5 @@ import net.minecraft.client.item.TooltipData;
  * Passed to {@link AspectTooltipComponent} for rendering.
  * </p>
  */
-public record AspectTooltipData(AspectData aspectData) implements TooltipData {
+public record AspectTooltipData(AspectData aspectData) implements TooltipComponent {
 }

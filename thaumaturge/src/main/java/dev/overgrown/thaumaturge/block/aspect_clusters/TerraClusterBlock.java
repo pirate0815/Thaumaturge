@@ -1,38 +1,38 @@
 package dev.overgrown.thaumaturge.block.aspect_clusters;
 
-import net.minecraft.block.BlockState;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.particle.DefaultParticleType;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 
 public class TerraClusterBlock extends AspectClusterBlock {
-    public TerraClusterBlock(Settings settings) {
+    public TerraClusterBlock(Properties settings) {
         super(settings);
     }
 
     @Override
-    protected DefaultParticleType getParticleType() {
+    protected SimpleParticleType getParticleType() {
         return ParticleTypes.ITEM_SLIME;
     }
 
     @Override
-    protected void triggerBreakEffect(World world, BlockPos pos, BlockState state, PlayerEntity player) {
+    protected void triggerBreakEffect(Level world, BlockPos pos, BlockState state, Player player) {
         // Grow plants and grass in nearby areas
-        BlockPos.iterateOutwards(pos, 5, 3, 5).forEach(blockPos -> {
+        BlockPos.withinManhattan(pos, 5, 3, 5).forEach(blockPos -> {
             BlockState blockState = world.getBlockState(blockPos);
 
-            if (blockState.isOf(net.minecraft.block.Blocks.DIRT)) {
-                world.setBlockState(blockPos, net.minecraft.block.Blocks.GRASS_BLOCK.getDefaultState());
-            } else if (blockState.isOf(net.minecraft.block.Blocks.GRASS_BLOCK)) {
+            if (blockState.is(net.minecraft.world.level.block.Blocks.DIRT)) {
+                world.setBlockAndUpdate(blockPos, net.minecraft.world.level.block.Blocks.GRASS_BLOCK.defaultBlockState());
+            } else if (blockState.is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK)) {
                 // Randomly grow tall grass or flowers
-                BlockPos abovePos = blockPos.up();
+                BlockPos abovePos = blockPos.above();
                 if (world.getBlockState(abovePos).isAir() && world.random.nextFloat() < 0.4f) {
-                    world.setBlockState(abovePos,
+                    world.setBlockAndUpdate(abovePos,
                             world.random.nextBoolean() ?
-                                    net.minecraft.block.Blocks.GRASS.getDefaultState() :
-                                    net.minecraft.block.Blocks.DANDELION.getDefaultState());
+                                    net.minecraft.world.level.block.Blocks.GRASS.defaultBlockState() :
+                                    net.minecraft.world.level.block.Blocks.DANDELION.defaultBlockState());
                 }
             }
         });

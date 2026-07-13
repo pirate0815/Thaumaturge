@@ -2,11 +2,11 @@ package dev.overgrown.aspectslib.spell.aether;
 
 import dev.overgrown.aspectslib.aether.AetherManager;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.ChunkPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.ChunkPos;
 
 /**
  * Manages passive regeneration of every living entity's Personal Aether pool.
@@ -49,13 +49,13 @@ public final class PersonalAetherManager {
 
     // Tick handler
     private static void onServerTick(MinecraftServer server) {
-        long tick = server.getOverworld().getTime();
+        long tick = server.overworld().getGameTime();
         if (tick % REGEN_INTERVAL_TICKS != 0) return;
 
         double secondsElapsed = REGEN_INTERVAL_TICKS / 20.0; // 1.0 second
 
-        for (ServerWorld world : server.getWorlds()) {
-            for (Entity rawEntity : world.iterateEntities()) {
+        for (ServerLevel world : server.getAllLevels()) {
+            for (Entity rawEntity : world.getAllEntities()) {
                 if (!(rawEntity instanceof LivingEntity entity)) continue;
                 if (!(entity instanceof PersonalAetherPool pool)) continue;
 
@@ -70,17 +70,17 @@ public final class PersonalAetherManager {
     }
 
     // Regen computation
-    private static double computeRegen(LivingEntity entity, ServerWorld world, double seconds) {
+    private static double computeRegen(LivingEntity entity, ServerLevel world, double seconds) {
         // Base passive regen
         double regen = BASE_REGEN_PER_SECOND * seconds;
 
         // Sleep bonus (players sleeping regenerate 4× faster)
-        if (entity instanceof net.minecraft.entity.player.PlayerEntity player && player.isSleeping()) {
+        if (entity instanceof net.minecraft.world.entity.player.Player player && player.isSleeping()) {
             regen *= 4.0;
         }
 
         // Ambient bonus (proportional to chunk Aether density)
-        ChunkPos chunkPos = new ChunkPos(entity.getBlockPos());
+        ChunkPos chunkPos = new ChunkPos(entity.blockPosition());
         if (!AetherManager.isDeadZone(world, chunkPos)) {
             var chunkData = AetherManager.getAetherData(world, chunkPos);
             double totalCurrent = 0, totalMax = 0;

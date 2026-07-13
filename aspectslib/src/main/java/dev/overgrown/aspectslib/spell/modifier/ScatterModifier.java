@@ -3,17 +3,16 @@ package dev.overgrown.aspectslib.spell.modifier;
 import dev.overgrown.aspectslib.AspectsLib;
 import dev.overgrown.aspectslib.spell.SpellContext;
 import dev.overgrown.aspectslib.spell.SpellMetadata;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.math.random.Random;
-
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Scatter modifier: Marks the spell as "scattered". Spells that support
  * multiple projectiles should check for this modifier and call
- * {@link #scatterDirections(Vec3d, Random)} to obtain the actual directions.
+ * {@link #scatterDirections(Vec3, RandomSource)} to obtain the actual directions.
  *
  * <p>By default, produces 3 rays within a 10° cone, including the center.
  */
@@ -24,7 +23,7 @@ public final class ScatterModifier implements SpellModifier {
     private final boolean includeCenter;
 
     @Override
-    public Identifier getId() {
+    public ResourceLocation getId() {
         return AspectsLib.identifier("scatter");
     }
 
@@ -61,10 +60,10 @@ public final class ScatterModifier implements SpellModifier {
      * @param random  a random source
      * @return a list of normalized direction vectors
      */
-    public List<Vec3d> scatterDirections(Vec3d baseDir, Random random) {
+    public List<Vec3> scatterDirections(Vec3 baseDir, RandomSource random) {
         if (baseDir == null) return List.of();
-        Vec3d axis = baseDir.normalize();
-        if (axis.lengthSquared() == 0) return List.of();
+        Vec3 axis = baseDir.normalize();
+        if (axis.lengthSqr() == 0) return List.of();
 
         int toGenerate = includeCenter ? rays - 1 : rays;
         if (toGenerate <= 0) {
@@ -72,14 +71,14 @@ public final class ScatterModifier implements SpellModifier {
         }
 
         // Build orthonormal basis
-        Vec3d ref = (Math.abs(axis.x) < 0.1 && Math.abs(axis.z) < 0.1)
-                ? new Vec3d(1, 0, 0)
-                : new Vec3d(0, 1, 0);
-        Vec3d u = axis.crossProduct(ref).normalize();
-        Vec3d v = axis.crossProduct(u).normalize();
+        Vec3 ref = (Math.abs(axis.x) < 0.1 && Math.abs(axis.z) < 0.1)
+                ? new Vec3(1, 0, 0)
+                : new Vec3(0, 1, 0);
+        Vec3 u = axis.cross(ref).normalize();
+        Vec3 v = axis.cross(u).normalize();
 
         double maxTheta = Math.toRadians(coneDegrees);
-        List<Vec3d> out = new ArrayList<>(rays);
+        List<Vec3> out = new ArrayList<>(rays);
         if (includeCenter) out.add(axis);
 
         for (int i = 0; i < toGenerate; i++) {
@@ -88,9 +87,9 @@ public final class ScatterModifier implements SpellModifier {
             double cosTheta = cosMax + (1 - cosMax) * random.nextDouble();
             double sinTheta = Math.sqrt(Math.max(0, 1 - cosTheta * cosTheta));
 
-            Vec3d dir = axis.multiply(cosTheta)
-                    .add(u.multiply(sinTheta * Math.cos(phi)))
-                    .add(v.multiply(sinTheta * Math.sin(phi)));
+            Vec3 dir = axis.scale(cosTheta)
+                    .add(u.scale(sinTheta * Math.cos(phi)))
+                    .add(v.scale(sinTheta * Math.sin(phi)));
             out.add(dir.normalize());
         }
         return out;

@@ -3,13 +3,13 @@ package dev.overgrown.aspectslib.aspects.data;
 import dev.overgrown.aspectslib.aspects.networking.PacketCodec;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Map;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * This is the Aspect class, which holds an instance of Aspect derived from files found in data/aspectslib/aspects/{json_file}.json
@@ -28,7 +28,7 @@ import java.util.Map;
  * @param name            This holds the name of the Aspect, as it should be rendered in displays.
  * @param textureLocation This holds the location of the texture, if the player wishes to override the default texture with one from a specific directory.
  */
-public record Aspect(String name, Identifier textureLocation) {
+public record Aspect(String name, ResourceLocation textureLocation) {
     /**
      * This is the codec for encoding/decoding between Aspects and JSON. it currently contains two fields,
      * "name" and "texture location", for the two current data fields.
@@ -36,7 +36,7 @@ public record Aspect(String name, Identifier textureLocation) {
     public static final Codec<Aspect> CODEC = RecordCodecBuilder.create(
             instance -> instance.group(
                             Codec.STRING.fieldOf("name").forGetter(Aspect::name),
-                            Identifier.CODEC.optionalFieldOf("texture_location", new Identifier("aspectslib", "empty")).forGetter(Aspect::textureLocation)
+                            ResourceLocation.CODEC.optionalFieldOf("texture_location", new ResourceLocation("aspectslib", "empty")).forGetter(Aspect::textureLocation)
                     )
                     .apply(instance, Aspect::new)
     );
@@ -44,7 +44,7 @@ public record Aspect(String name, Identifier textureLocation) {
     /**
      * Gets an aspect by its identifier from the loaded aspects map
      */
-    public static Aspect getById(Identifier id) {
+    public static Aspect getById(ResourceLocation id) {
         return ModRegistries.ASPECTS.get(id);
     }
 
@@ -53,16 +53,16 @@ public record Aspect(String name, Identifier textureLocation) {
      */
     public static final PacketCodec<Aspect> PACKET_CODEC = new PacketCodec<>() {
         @Override
-        public Aspect decode(PacketByteBuf buf) {
-            String name = buf.readString();
-            Identifier textureLocation = buf.readIdentifier();
+        public Aspect decode(FriendlyByteBuf buf) {
+            String name = buf.readUtf();
+            ResourceLocation textureLocation = buf.readResourceLocation();
             return new Aspect(name, textureLocation);
         }
 
         @Override
-        public void encode(PacketByteBuf buf, Aspect value) {
-            buf.writeString(value.name());
-            buf.writeIdentifier(value.textureLocation());
+        public void encode(FriendlyByteBuf buf, Aspect value) {
+            buf.writeUtf(value.name());
+            buf.writeResourceLocation(value.textureLocation());
         }
     };
 
@@ -81,8 +81,8 @@ public record Aspect(String name, Identifier textureLocation) {
      *
      * @return the text component containing the name of the Aspect.
      */
-    public MutableText getTranslatedName() {
-        return Text.translatableWithFallback(getTranslatableKey(), name);
+    public MutableComponent getTranslatedName() {
+        return Component.translatableWithFallback(getTranslatableKey(), name);
     }
 
     /**
@@ -113,9 +113,9 @@ public record Aspect(String name, Identifier textureLocation) {
      *
      * @return the identifier of the Aspect
      */
-    private Identifier getIdentifier() {
+    private ResourceLocation getIdentifier() {
         // Find identifier by searching through the registry
-        for (Map.Entry<Identifier, Aspect> entry : ModRegistries.ASPECTS.entrySet()) {
+        for (Map.Entry<ResourceLocation, Aspect> entry : ModRegistries.ASPECTS.entrySet()) {
             if (entry.getValue() == this) {
                 return entry.getKey();
             }
@@ -130,16 +130,16 @@ public record Aspect(String name, Identifier textureLocation) {
      * @return the identifier that points towards the texture used for the Aspect's rendering
      */
     @Override
-    public Identifier textureLocation() {
-        if (!this.textureLocation.equals(new Identifier("aspectslib", "empty"))) {
+    public ResourceLocation textureLocation() {
+        if (!this.textureLocation.equals(new ResourceLocation("aspectslib", "empty"))) {
             // Custom texture location was specified in JSON
             return this.textureLocation;
         } else if (getIdentifier() != null) {
             // Use the aspect's registry path as texture name
-            return new Identifier(this.getIdentifier().getNamespace(), "textures/aspects_icons/" + this.getIdentifier().getPath() + ".png");
+            return new ResourceLocation(this.getIdentifier().getNamespace(), "textures/aspects_icons/" + this.getIdentifier().getPath() + ".png");
         } else {
             // Fallback: use the aspect name in lowercase as texture name
-            return new Identifier("aspectslib", "textures/aspects_icons/" + this.name.toLowerCase() + ".png");
+            return new ResourceLocation("aspectslib", "textures/aspects_icons/" + this.name.toLowerCase() + ".png");
         }
     }
 

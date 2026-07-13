@@ -7,20 +7,19 @@ import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.aspectslib.AspectsLib;
 import net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener;
-import net.minecraft.resource.JsonDataLoader;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.profiler.Profiler;
-
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
+import net.minecraft.util.profiling.ProfilerFiller;
 import java.util.*;
 
-public class ResonanceManager extends JsonDataLoader implements IdentifiableResourceReloadListener {
-    public static final Map<Identifier, List<Resonance>> RESONANCE_MAP = new HashMap<>();
+public class ResonanceManager extends SimpleJsonResourceReloadListener implements IdentifiableResourceReloadListener {
+    public static final Map<ResourceLocation, List<Resonance>> RESONANCE_MAP = new HashMap<>();
     private static final Gson GSON = new Gson();
     private static final Codec<Resonance> CODEC = RecordCodecBuilder.create(instance ->
             instance.group(
-                    Identifier.CODEC.fieldOf("aspect1").forGetter(Resonance::aspect1),
-                    Identifier.CODEC.fieldOf("aspect2").forGetter(Resonance::aspect2),
+                    ResourceLocation.CODEC.fieldOf("aspect1").forGetter(Resonance::aspect1),
+                    ResourceLocation.CODEC.fieldOf("aspect2").forGetter(Resonance::aspect2),
                     Codec.STRING.fieldOf("type").xmap(
                             s -> Resonance.Type.valueOf(s.toUpperCase()),
                             type -> type.name().toLowerCase()
@@ -34,7 +33,7 @@ public class ResonanceManager extends JsonDataLoader implements IdentifiableReso
     }
 
     @Override
-    protected void apply(Map<Identifier, JsonElement> prepared, ResourceManager manager, Profiler profiler) {
+    protected void apply(Map<ResourceLocation, JsonElement> prepared, ResourceManager manager, ProfilerFiller profiler) {
         RESONANCE_MAP.clear();
 
         AspectsLib.LOGGER.info("Found {} resonance files", prepared.size());
@@ -57,12 +56,12 @@ public class ResonanceManager extends JsonDataLoader implements IdentifiableReso
     }
 
     @Override
-    public Identifier getFabricId() {
+    public ResourceLocation getFabricId() {
         return AspectsLib.identifier("resonance");
     }
 
     @Override
-    public Collection<Identifier> getFabricDependencies() {
+    public Collection<ResourceLocation> getFabricDependencies() {
         return List.of(AspectsLib.identifier("aspects"));
     }
 }

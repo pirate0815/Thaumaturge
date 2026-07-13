@@ -14,17 +14,17 @@ public class ModBlockLootTables extends FabricBlockLootTableProvider {
 
     @Override
     public void generate() {
-        addDrop(ModBlocks.FAUCET);
-        addDrop(ModBlocks.JAR);
-        addDrop(ModBlocks.VESSEL);
-        addDrop(ModBlocks.ALCHEMICAL_FURNACE);
+        dropSelf(ModBlocks.FAUCET);
+        dropSelf(ModBlocks.JAR);
+        dropSelf(ModBlocks.VESSEL);
+        dropSelf(ModBlocks.ALCHEMICAL_FURNACE);
 
         // Aspect Clusters
-        addDrop(ModBlocks.AER_CLUSTER);
-        addDrop(ModBlocks.AQUA_CLUSTER);
-        addDrop(ModBlocks.IGNIS_CLUSTER);
-        addDrop(ModBlocks.TERRA_CLUSTER);
-        addDrop(ModBlocks.ORDO_CLUSTER);
-        addDrop(ModBlocks.PERDITIO_CLUSTER);
+        dropSelf(ModBlocks.AER_CLUSTER);
+        dropSelf(ModBlocks.AQUA_CLUSTER);
+        dropSelf(ModBlocks.IGNIS_CLUSTER);
+        dropSelf(ModBlocks.TERRA_CLUSTER);
+        dropSelf(ModBlocks.ORDO_CLUSTER);
+        dropSelf(ModBlocks.PERDITIO_CLUSTER);
     }
 }

@@ -1,13 +1,12 @@
 package dev.overgrown.thaumaturge.block.vessel;
 
 import dev.overgrown.thaumaturge.util.AspectMap;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.random.Random;
-
 import java.nio.ByteBuffer;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.*;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.RandomSource;
 
 public class AspectReactionHolder {
 
@@ -24,7 +23,7 @@ public class AspectReactionHolder {
         }
     }
 
-    private Map<Integer,Map<Identifier, List<AspectReaction>>> reactionMap;
+    private Map<Integer,Map<ResourceLocation, List<AspectReaction>>> reactionMap;
 
     public AspectReactionHolder(long seed) {
         List<AspectReactionPrimitive> primitiveList = AspectReactionPrimitiveManager.getPrimitiveList();
@@ -51,7 +50,7 @@ public class AspectReactionHolder {
                     ((long) hashResult[5]) << 16 |
                     ((long) hashResult[6]) << 8 |
                     ((long) hashResult[7]);
-            Random random = Random.create(randomSeed);
+            RandomSource random = RandomSource.create(randomSeed);
 
             int reactionTemp;
             boolean forwardReactionTrendsTowardsColder = primitive.frTowardsColder();
@@ -59,14 +58,14 @@ public class AspectReactionHolder {
             if (primitive.FrBegin() == primitive.FrEnd()) {
                 reactionTemp = primitive.FrEnd();
             } else {
-                reactionTemp = random.nextBetweenExclusive(primitive.FrBegin(), primitive.FrEnd());
+                reactionTemp = random.nextInt(primitive.FrBegin(), primitive.FrEnd());
             }
 
             if (primitive.reactionDirectionReversible()) {
                 forwardReactionTrendsTowardsColder = random.nextBoolean();
             }
 
-            Identifier catalyst = null;
+            ResourceLocation catalyst = null;
 
             if (!primitive.catalysts().isEmpty()) {
                 if (random.nextFloat() <= primitive.catalystChance()) {
@@ -82,7 +81,7 @@ public class AspectReactionHolder {
             // Iterate over all temps form low to the mid
             for (int i = MIN_TEMP; i <= reactionTemp; i++) {
                 // Access or create a Map of Reactions that can occur at a temperature
-                Map<Identifier, List<AspectReaction>> reactionMapAtTemp;
+                Map<ResourceLocation, List<AspectReaction>> reactionMapAtTemp;
                 if (reactionMap.containsKey(i)) {
                     reactionMapAtTemp = reactionMap.get(i);
                 } else {
@@ -90,7 +89,7 @@ public class AspectReactionHolder {
                     reactionMap.put(i, reactionMapAtTemp);
                 }
 
-                Identifier key = catalyst == null ?
+                ResourceLocation key = catalyst == null ?
                         (forwardReactionTrendsTowardsColder ? primitive.inputA() : primitive.result()) : catalyst;
 
                 // Access or Create a List of Reactions for a Aspect at a specific Temperature
@@ -107,7 +106,7 @@ public class AspectReactionHolder {
             // Iterate over all temps from high to end
             for (int i = reactionTemp + 1; i <= MAX_TEMP; i++) {
                 // Access or create a Map of Reactions that can occur at a temperature
-                Map<Identifier, List<AspectReaction>> reactionMapAtTemp;
+                Map<ResourceLocation, List<AspectReaction>> reactionMapAtTemp;
                 if (reactionMap.containsKey(i)) {
                     reactionMapAtTemp = reactionMap.get(i);
                 } else {
@@ -115,7 +114,7 @@ public class AspectReactionHolder {
                     reactionMap.put(i, reactionMapAtTemp);
                 }
 
-                Identifier key = catalyst == null ?
+                ResourceLocation key = catalyst == null ?
                         (forwardReactionTrendsTowardsColder ? primitive.result() : primitive.inputA()) : catalyst;
 
                 // Access or Create a List of Reactions for a Aspect at a specific Temperature
@@ -138,12 +137,12 @@ public class AspectReactionHolder {
         if (reactionMap.containsKey(temp)) {
             var mapAtTemp = reactionMap.get(temp);
             // Query valid Reaction Implementation for all Aspects
-            for (Identifier aspect : map.getAspects()) {
+            for (ResourceLocation aspect : map.getAspects()) {
                 if (map.getAspectLevel(aspect) > 0 && mapAtTemp.containsKey(aspect)) {
                     List<AspectReaction> listPerAspectAtTemp = mapAtTemp.get(aspect);
                     for (AspectReaction implementation : listPerAspectAtTemp) {
                         boolean containsAllInputs = true;
-                        for (Identifier inputAspect : implementation.input) {
+                        for (ResourceLocation inputAspect : implementation.input) {
                             if (map.getAspectLevel(inputAspect) <= 0) {
                                 containsAllInputs = false;
                                 break;

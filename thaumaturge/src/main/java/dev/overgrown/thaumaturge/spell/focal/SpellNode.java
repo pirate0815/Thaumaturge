@@ -1,13 +1,12 @@
 package dev.overgrown.thaumaturge.spell.focal;
 
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.util.Identifier;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * A single node in the spell tree. Each node references a {@link SpellComponentDefinition}
@@ -15,11 +14,11 @@ import java.util.Map;
  * Nodes also carry mutable parameter values that can be fine-tuned in the focal manipulator.
  */
 public class SpellNode {
-    private final Identifier definitionId;
+    private final ResourceLocation definitionId;
     private final List<SpellNode> children = new ArrayList<>();
     private final Map<String, Float> parameterValues = new HashMap<>();
 
-    public SpellNode(Identifier definitionId) {
+    public SpellNode(ResourceLocation definitionId) {
         this.definitionId = definitionId;
         initDefaults();
     }
@@ -33,7 +32,7 @@ public class SpellNode {
         }
     }
 
-    public Identifier getDefinitionId() {
+    public ResourceLocation getDefinitionId() {
         return definitionId;
     }
 
@@ -104,11 +103,11 @@ public class SpellNode {
      * Parameter values above their defaults add additional complexity.
      */
     public int computeComplexity() {
-        Map<Identifier, Integer> usageCount = new HashMap<>();
+        Map<ResourceLocation, Integer> usageCount = new HashMap<>();
         return computeComplexity(usageCount);
     }
 
-    private int computeComplexity(Map<Identifier, Integer> usageCount) {
+    private int computeComplexity(Map<ResourceLocation, Integer> usageCount) {
         SpellComponentDefinition def = getDefinition();
         if (def == null) return 0;
 
@@ -137,12 +136,12 @@ public class SpellNode {
 
     // ── NBT Serialization ───────────────────────────────────────────────────
 
-    public NbtCompound toNbt() {
-        NbtCompound nbt = new NbtCompound();
+    public CompoundTag toNbt() {
+        CompoundTag nbt = new CompoundTag();
         nbt.putString("Id", definitionId.toString());
 
         if (!parameterValues.isEmpty()) {
-            NbtCompound params = new NbtCompound();
+            CompoundTag params = new CompoundTag();
             for (Map.Entry<String, Float> entry : parameterValues.entrySet()) {
                 params.putFloat(entry.getKey(), entry.getValue());
             }
@@ -150,7 +149,7 @@ public class SpellNode {
         }
 
         if (!children.isEmpty()) {
-            NbtList childList = new NbtList();
+            ListTag childList = new ListTag();
             for (SpellNode child : children) {
                 childList.add(child.toNbt());
             }
@@ -159,22 +158,22 @@ public class SpellNode {
         return nbt;
     }
 
-    public static SpellNode fromNbt(NbtCompound nbt) {
-        Identifier id = Identifier.tryParse(nbt.getString("Id"));
+    public static SpellNode fromNbt(CompoundTag nbt) {
+        ResourceLocation id = ResourceLocation.tryParse(nbt.getString("Id"));
         if (id == null) return null;
 
         SpellNode node = new SpellNode(id);
 
         // Load saved parameter values (overwriting defaults)
         if (nbt.contains("Params")) {
-            NbtCompound params = nbt.getCompound("Params");
-            for (String key : params.getKeys()) {
+            CompoundTag params = nbt.getCompound("Params");
+            for (String key : params.getAllKeys()) {
                 node.parameterValues.put(key, params.getFloat(key));
             }
         }
 
         if (nbt.contains("Children")) {
-            NbtList childList = nbt.getList("Children", 10); // 10 = NbtCompound
+            ListTag childList = nbt.getList("Children", 10); // 10 = NbtCompound
             for (int i = 0; i < childList.size(); i++) {
                 SpellNode child = fromNbt(childList.getCompound(i));
                 if (child != null) {
@@ -222,13 +221,13 @@ public class SpellNode {
      * Returns the definition ID of the first EFFECT node found (depth-first),
      * or {@code null} if the tree contains no effects.
      */
-    public Identifier findFirstEffect() {
+    public ResourceLocation findFirstEffect() {
         SpellComponentDefinition def = getDefinition();
         if (def != null && def.type() == SpellComponentType.EFFECT) {
             return definitionId;
         }
         for (SpellNode child : children) {
-            Identifier found = child.findFirstEffect();
+            ResourceLocation found = child.findFirstEffect();
             if (found != null) return found;
         }
         return null;
@@ -237,13 +236,13 @@ public class SpellNode {
     /**
      * Collects the definition IDs of all EFFECT nodes in the tree.
      */
-    public List<Identifier> collectEffects() {
-        List<Identifier> result = new ArrayList<>();
+    public List<ResourceLocation> collectEffects() {
+        List<ResourceLocation> result = new ArrayList<>();
         collectEffects(result);
         return result;
     }
 
-    private void collectEffects(List<Identifier> result) {
+    private void collectEffects(List<ResourceLocation> result) {
         SpellComponentDefinition def = getDefinition();
         if (def != null && def.type() == SpellComponentType.EFFECT) {
             if (!result.contains(definitionId)) {
@@ -258,13 +257,13 @@ public class SpellNode {
     /**
      * Collects the definition IDs of all MODIFIER nodes in the tree.
      */
-    public List<Identifier> collectModifiers() {
-        List<Identifier> result = new ArrayList<>();
+    public List<ResourceLocation> collectModifiers() {
+        List<ResourceLocation> result = new ArrayList<>();
         collectModifiers(result);
         return result;
     }
 
-    private void collectModifiers(List<Identifier> result) {
+    private void collectModifiers(List<ResourceLocation> result) {
         SpellComponentDefinition def = getDefinition();
         if (def != null && def.type() == SpellComponentType.MODIFIER) {
             if (!result.contains(definitionId)) {
@@ -279,13 +278,13 @@ public class SpellNode {
     /**
      * Collects the definition IDs of all MEDIUM nodes in the tree.
      */
-    public List<Identifier> collectMediums() {
-        List<Identifier> result = new ArrayList<>();
+    public List<ResourceLocation> collectMediums() {
+        List<ResourceLocation> result = new ArrayList<>();
         collectMediums(result);
         return result;
     }
 
-    private void collectMediums(List<Identifier> result) {
+    private void collectMediums(List<ResourceLocation> result) {
         SpellComponentDefinition def = getDefinition();
         if (def != null && def.type() == SpellComponentType.MEDIUM
                 && !definitionId.equals(FocalComponentRegistry.ROOT_ID)) {

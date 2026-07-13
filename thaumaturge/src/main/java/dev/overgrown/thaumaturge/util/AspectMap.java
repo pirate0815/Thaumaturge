@@ -1,17 +1,17 @@
 package dev.overgrown.thaumaturge.util;
 
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 
 public class AspectMap {
 
-    private HashMap<Identifier, Integer> map;
+    private HashMap<ResourceLocation, Integer> map;
     private int count;
 
     public AspectMap() {
@@ -23,15 +23,15 @@ public class AspectMap {
         return count;
     }
 
-    public @Unmodifiable Set<Identifier> getAspects() {
+    public @Unmodifiable Set<ResourceLocation> getAspects() {
         return Collections.unmodifiableSet(map.keySet());
     }
 
-    public int getAspectLevel(@NotNull Identifier identifier) {
+    public int getAspectLevel(@NotNull ResourceLocation identifier) {
         return map.getOrDefault(identifier, 0);
     }
 
-    public void setAspectLevel(@NotNull Identifier identifier, int level) {
+    public void setAspectLevel(@NotNull ResourceLocation identifier, int level) {
         int previousLevel = getAspectLevel(identifier);
         if (level <= 0) {
             count = count - previousLevel;
@@ -42,7 +42,7 @@ public class AspectMap {
         }
     }
 
-    public void modifyAspectLevel(@NotNull Identifier identifier, int levelDelta) {
+    public void modifyAspectLevel(@NotNull ResourceLocation identifier, int levelDelta) {
         int previousLevel = getAspectLevel(identifier);
         int newLevel = previousLevel + levelDelta;
         if (newLevel > 0) {
@@ -54,18 +54,18 @@ public class AspectMap {
         }
     }
 
-    public NbtCompound toCompound() {
-        NbtCompound nbt = new NbtCompound();
-        for (Map.Entry<Identifier, Integer> entry : map.entrySet()) {
+    public CompoundTag toCompound() {
+        CompoundTag nbt = new CompoundTag();
+        for (Map.Entry<ResourceLocation, Integer> entry : map.entrySet()) {
             nbt.putInt(entry.getKey().toString(), entry.getValue());
         }
         return nbt;
     }
 
-    public void fromNbt(NbtCompound nbt) {
+    public void fromNbt(CompoundTag nbt) {
         map.clear();
-        for (String key : nbt.getKeys()) {
-            Identifier identifier = Identifier.tryParse(key);
+        for (String key : nbt.getAllKeys()) {
+            ResourceLocation identifier = ResourceLocation.tryParse(key);
             if (identifier != null) {
                 map.put(identifier, nbt.getInt(key));
             }

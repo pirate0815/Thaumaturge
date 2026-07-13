@@ -4,23 +4,22 @@ import dev.overgrown.aspectslib.AspectsLib;
 import dev.overgrown.aspectslib.aspects.item.AspectShardItem;
 import net.fabricmc.fabric.api.item.v1.FabricItemSettings;
 import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemGroup;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 public class ModItems {
     private static final Map<String, Item> ASPECT_SHARDS = new LinkedHashMap<>();
-    public static final RegistryKey<ItemGroup> ASPECT_SHARDS_GROUP =
-            RegistryKey.of(RegistryKeys.ITEM_GROUP, AspectsLib.identifier("aspect_shards"));
+    public static final ResourceKey<CreativeModeTab> ASPECT_SHARDS_GROUP =
+            ResourceKey.create(Registries.CREATIVE_MODE_TAB, AspectsLib.identifier("aspect_shards"));
 
     public static void initialize() {
         registerAspectShards();
@@ -69,26 +68,26 @@ public class ModItems {
     }
 
     private static void registerShard(String aspectName) {
-        Identifier id = AspectsLib.identifier(aspectName + "_aspect_shard");
-        Item item = new AspectShardItem(aspectName, new FabricItemSettings().maxCount(64));
-        Registry.register(Registries.ITEM, id, item);
+        ResourceLocation id = AspectsLib.identifier(aspectName + "_aspect_shard");
+        Item item = new AspectShardItem(aspectName, new FabricItemSettings().stacksTo(64));
+        Registry.register(BuiltInRegistries.ITEM, id, item);
         ASPECT_SHARDS.put(aspectName, item);
         AspectsLib.LOGGER.info("Registered aspect shard: {}", id);
     }
 
     private static void registerItemGroup() {
-        ItemGroup group = FabricItemGroup.builder()
-                .displayName(Text.translatable("itemGroup.aspectslib.aspect_shards"))
+        CreativeModeTab group = FabricItemGroup.builder()
+                .title(Component.translatable("itemGroup.aspectslib.aspect_shards"))
                 .icon(() -> new ItemStack(ASPECT_SHARDS.get("aer")))
-                .entries((displayContext, entries) -> {
+                .displayItems((displayContext, entries) -> {
                     for (Item item : ASPECT_SHARDS.values()) {
-                        entries.add(item);
+                        entries.accept(item);
                     }
                 })
                 .build();
 
-        Registry.register(Registries.ITEM_GROUP, ASPECT_SHARDS_GROUP, group);
-        AspectsLib.LOGGER.info("Registered item group: {}", ASPECT_SHARDS_GROUP.getValue());
+        Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, ASPECT_SHARDS_GROUP, group);
+        AspectsLib.LOGGER.info("Registered item group: {}", ASPECT_SHARDS_GROUP.location());
     }
 
     public static Item getAspectShard(String aspectName) {

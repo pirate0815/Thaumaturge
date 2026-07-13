@@ -4,28 +4,27 @@ import dev.overgrown.aspectslib.AspectsLib;
 import dev.overgrown.aspectslib.spell.cost.SpellDuration;
 import dev.overgrown.aspectslib.spell.cost.SpellRange;
 import dev.overgrown.thaumaturge.spell.component.GauntletSpellEffect;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.util.Identifier;
-
 import java.util.Map;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 
 /**
  * Mortuus (Curse) — Deals magic damage and applies harmful status effects on hit entities.
  */
 public class MortuusEffect implements GauntletSpellEffect {
 
-    private static final Identifier ID = AspectsLib.identifier("mortuus");
+    private static final ResourceLocation ID = AspectsLib.identifier("mortuus");
 
     @Override
-    public Identifier getAspectId() {
+    public ResourceLocation getAspectId() {
         return ID;
     }
 
     @Override
-    public Map<Identifier, Integer> getAspectIntensities() {
+    public Map<ResourceLocation, Integer> getAspectIntensities() {
         return Map.of(ID, 6);
     }
 
@@ -47,10 +46,10 @@ public class MortuusEffect implements GauntletSpellEffect {
 
         for (Entity target : ctx.entityTargets()) {
             if (target instanceof LivingEntity living) {
-                living.damage(ctx.world().getDamageSources().magic(), damage);
-                living.addStatusEffect(new StatusEffectInstance(StatusEffects.WITHER, duration, 1));
-                living.addStatusEffect(new StatusEffectInstance(StatusEffects.WEAKNESS, duration, 0));
-                living.addStatusEffect(new StatusEffectInstance(StatusEffects.HUNGER, duration, 1));
+                living.hurt(ctx.world().damageSources().magic(), damage);
+                living.addEffect(new MobEffectInstance(MobEffects.WITHER, duration, 1));
+                living.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, duration, 0));
+                living.addEffect(new MobEffectInstance(MobEffects.HUNGER, duration, 1));
                 acted = true;
             }
         }

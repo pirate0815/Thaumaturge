@@ -2,9 +2,8 @@ package dev.overgrown.aspectslib.spell.cost;
 
 import dev.overgrown.aspectslib.aspects.data.AspectTier;
 import dev.overgrown.aspectslib.aspects.data.AspectTierRegistry;
-import net.minecraft.util.Identifier;
-
 import java.util.Map;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Stateless calculator implementing the canonical Aether cost formula.
@@ -107,9 +106,9 @@ public final class AetherCostCalculator {
      *
      * <pre>C_base = Σ( intensity_n × tier_multiplier_n )</pre>
      */
-    public static double computeBaseCost(Map<Identifier, Integer> aspectIntensities) {
+    public static double computeBaseCost(Map<ResourceLocation, Integer> aspectIntensities) {
         double base = 0;
-        for (Map.Entry<Identifier, Integer> entry : aspectIntensities.entrySet()) {
+        for (Map.Entry<ResourceLocation, Integer> entry : aspectIntensities.entrySet()) {
             AspectTier tier = AspectTierRegistry.getTier(entry.getKey());
             base += entry.getValue() * tier.getAetherCostPerIntensity();
         }

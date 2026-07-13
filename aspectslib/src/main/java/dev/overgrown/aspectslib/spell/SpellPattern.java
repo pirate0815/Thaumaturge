@@ -1,12 +1,12 @@
 package dev.overgrown.aspectslib.spell;
 
-import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * A {@code SpellPattern} represents the combination of Aspects and Modifiers
@@ -20,11 +20,11 @@ import java.util.Objects;
  * <p>Instances are immutable.
  *
  * @param tier   the spell tier (e.g., "lesser", "advanced", "greater")
- * @param aspects an ordered map from Aspect {@link Identifier} to the Modifier
- *               {@link Identifier} applied to that aspect (may be {@code null}
+ * @param aspects an ordered map from Aspect {@link ResourceLocation} to the Modifier
+ *               {@link ResourceLocation} applied to that aspect (may be {@code null}
  *               if no modifier is attached)
  */
-public record SpellPattern(String tier, Map<Identifier, Identifier> aspects) {
+public record SpellPattern(String tier, Map<ResourceLocation, ResourceLocation> aspects) {
 
     /**
      * Creates a new SpellPattern.
@@ -44,7 +44,7 @@ public record SpellPattern(String tier, Map<Identifier, Identifier> aspects) {
      * Returns the aspect at the given position in the insertion order, or
      * {@code null} if the index is out of bounds.
      */
-    public Identifier getAspectByIndex(int index) {
+    public ResourceLocation getAspectByIndex(int index) {
         if (index < 0 || index >= aspects.size()) return null;
         return aspects.keySet().stream().skip(index).findFirst().orElse(null);
     }
@@ -53,14 +53,14 @@ public record SpellPattern(String tier, Map<Identifier, Identifier> aspects) {
      * Returns the modifier for a specific aspect, or {@code null} if the aspect
      * is not present or has no modifier.
      */
-    public Identifier getModifierForAspect(Identifier aspect) {
+    public ResourceLocation getModifierForAspect(ResourceLocation aspect) {
         return aspects.get(aspect);
     }
 
     /**
      * Checks whether this pattern contains the given aspect.
      */
-    public boolean containsAspect(Identifier aspect) {
+    public boolean containsAspect(ResourceLocation aspect) {
         return aspects.containsKey(aspect);
     }
 

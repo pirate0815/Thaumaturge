@@ -5,31 +5,31 @@ import dev.overgrown.thaumaturge.spell.focal.FocalComponentRegistry;
 import dev.overgrown.thaumaturge.spell.focal.Socket;
 import dev.overgrown.thaumaturge.spell.focal.SpellComponentDefinition;
 import dev.overgrown.thaumaturge.spell.focal.SpellComponentType;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.widget.AlwaysSelectedEntryListWidget;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Set;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.ObjectSelectionList;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Scrollable list widget showing available spell components as 32×32 icons only.
  * Clicking an icon adds the component to the spell tree.
  */
-public class FocalListWidget extends AlwaysSelectedEntryListWidget<FocalListWidget.FocalEntry> {
+public class FocalListWidget extends ObjectSelectionList<FocalListWidget.FocalEntry> {
 
     private final FocalManipulatorScreen screen;
 
-    public FocalListWidget(FocalManipulatorScreen screen, MinecraftClient client,
+    public FocalListWidget(FocalManipulatorScreen screen, Minecraft client,
                            int width, int height, int top, int bottom, int itemHeight) {
         super(client, width, height, top, bottom, itemHeight);
         this.screen = screen;
         setLeftPos(screen.guiLeft() + 20);
         setRenderBackground(false);
-        setRenderHorizontalShadows(false);
+        setRenderTopAndBottom(false);
     }
 
     /**
@@ -54,7 +54,7 @@ public class FocalListWidget extends AlwaysSelectedEntryListWidget<FocalListWidg
     }
 
     @Override
-    protected int getScrollbarPositionX() {
+    protected int getScrollbarPosition() {
         return 10000;
     }
 
@@ -70,7 +70,7 @@ public class FocalListWidget extends AlwaysSelectedEntryListWidget<FocalListWidg
 
     @Nullable
     public SpellComponentDefinition getSelectedDefinition() {
-        FocalEntry entry = getSelectedOrNull();
+        FocalEntry entry = getSelected();
         return entry != null ? entry.definition : null;
     }
 
@@ -84,8 +84,8 @@ public class FocalListWidget extends AlwaysSelectedEntryListWidget<FocalListWidg
         }
 
         @Override
-        public Text getNarration() {
-            return Text.literal(definition.name());
+        public Component getNarration() {
+            return Component.literal(definition.name());
         }
 
         @Override
@@ -98,12 +98,12 @@ public class FocalListWidget extends AlwaysSelectedEntryListWidget<FocalListWidg
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth,
+        public void render(GuiGraphics context, int index, int y, int x, int entryWidth,
                            int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
-            Identifier icon = definition.icon();
+            ResourceLocation icon = definition.icon();
             if (icon != null) {
                 RenderSystem.enableBlend();
-                context.drawTexture(icon, x, y, 0, 0, entryWidth, entryHeight, 32, 32);
+                context.blit(icon, x, y, 0, 0, entryWidth, entryHeight, 32, 32);
                 RenderSystem.disableBlend();
             }
         }

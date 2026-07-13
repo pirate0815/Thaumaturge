@@ -1,36 +1,36 @@
 package dev.overgrown.thaumaturge.block.aspect_clusters;
 
-import net.minecraft.block.BlockState;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.particle.DefaultParticleType;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 public class IgnisClusterBlock extends AspectClusterBlock {
-    public IgnisClusterBlock(Settings settings) {
+    public IgnisClusterBlock(Properties settings) {
         super(settings);
     }
 
     @Override
-    protected DefaultParticleType getParticleType() {
+    protected SimpleParticleType getParticleType() {
         return ParticleTypes.FLAME;
     }
 
     @Override
-    protected void triggerBreakEffect(World world, BlockPos pos, BlockState state, PlayerEntity player) {
+    protected void triggerBreakEffect(Level world, BlockPos pos, BlockState state, Player player) {
         // Set nearby blocks and entities on fire
-        BlockPos.iterateOutwards(pos, 3, 3, 3).forEach(blockPos -> {
+        BlockPos.withinManhattan(pos, 3, 3, 3).forEach(blockPos -> {
             if (world.getBlockState(blockPos).isAir() && world.random.nextFloat() < 0.7f) {
-                world.setBlockState(blockPos, net.minecraft.block.Blocks.FIRE.getDefaultState());
+                world.setBlockAndUpdate(blockPos, net.minecraft.world.level.block.Blocks.FIRE.defaultBlockState());
             }
         });
 
-        world.getOtherEntities(null, new Box(pos.add(-10, -10, -10), pos.add(10, 10, 10))).forEach(entity -> {
-            if (entity.squaredDistanceTo(Vec3d.ofCenter(pos)) <= 16.0) { // 4 block radius
-                entity.setOnFireFor(5); // Set on fire for 5 seconds
+        world.getEntities(null, new AABB(pos.offset(-10, -10, -10), pos.offset(10, 10, 10))).forEach(entity -> {
+            if (entity.distanceToSqr(Vec3.atCenterOf(pos)) <= 16.0) { // 4 block radius
+                entity.setSecondsOnFire(5); // Set on fire for 5 seconds
             }
         });
     }

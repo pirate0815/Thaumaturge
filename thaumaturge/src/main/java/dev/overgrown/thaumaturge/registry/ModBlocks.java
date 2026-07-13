@@ -18,16 +18,16 @@ import dev.overgrown.thaumaturge.block.vessel.VesselBlock;
 import dev.overgrown.thaumaturge.block.vessel.VesselBlockEntity;
 import net.fabricmc.fabric.api.object.builder.v1.block.FabricBlockSettings;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
-import net.minecraft.block.AbstractBlock;
-import net.minecraft.block.Block;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.MapColor;
-import net.minecraft.block.entity.BlockEntityType;
-import net.minecraft.block.piston.PistonBehavior;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.sound.BlockSoundGroup;
-import net.minecraft.util.DyeColor;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.material.PushReaction;
 
 public class ModBlocks {
     public static final Block VESSEL = new VesselBlock(FabricBlockSettings.copyOf(Blocks.CAULDRON));
@@ -43,60 +43,60 @@ public class ModBlocks {
     public static final Block PERDITIO_CLUSTER = new PerditioClusterBlock(FabricBlockSettings.copyOf(Blocks.AMETHYST_CLUSTER).luminance(4));
     
     // Faucet
-    public static final Block FAUCET = new FaucetBlock(FabricBlockSettings.create().nonOpaque().notSolid().hardness(1f).resistance(1f).mapColor(MapColor.BLACK).pistonBehavior(PistonBehavior.BLOCK));
+    public static final Block FAUCET = new FaucetBlock(FabricBlockSettings.of().noOcclusion().forceSolidOff().destroyTime(1f).explosionResistance(1f).mapColor(MapColor.COLOR_BLACK).pushReaction(PushReaction.BLOCK));
     public static final BlockEntityType<FaucetBlockEntity> FAUCET_BLOCK_ENTITY = FabricBlockEntityTypeBuilder.create(FaucetBlockEntity::new, FAUCET).build();
 
     // Jar
-    public static final Block JAR = new JarBlock(FabricBlockSettings.create().nonOpaque().notSolid().hardness(1f).resistance(1f).pistonBehavior(PistonBehavior.BLOCK).mapColor(MapColor.BROWN).sounds(BlockSoundGroup.GLASS));
+    public static final Block JAR = new JarBlock(FabricBlockSettings.of().noOcclusion().forceSolidOff().destroyTime(1f).explosionResistance(1f).pushReaction(PushReaction.BLOCK).mapColor(MapColor.COLOR_BROWN).sound(SoundType.GLASS));
     public static final BlockEntityType<JarBlockEntity> JAR_BLOCK_ENTITY = FabricBlockEntityTypeBuilder.create(JarBlockEntity::new, JAR).build();
 
     // Alchemical Furnace
     public static final Block ALCHEMICAL_FURNACE = new AlchemicalFurnaceBlock(FabricBlockSettings.copyOf(Blocks.BLAST_FURNACE));
     public static final BlockEntityType<AlchemicalFurnaceBlockEntity> ALCHEMICAL_FURNACE_BLOCK_ENTITY = FabricBlockEntityTypeBuilder.create(AlchemicalFurnaceBlockEntity::new, ALCHEMICAL_FURNACE).build();
 
-    public static final Block MATRIX = new MatrixBlock(AbstractBlock.Settings.create());
-    public static final Block PEDESTAL = new PedestalBlock(AbstractBlock.Settings.create());
-    public static final BlockEntityType<PedestalBlockEntity> PEDESTAL_BE = BlockEntityType.Builder.create(PedestalBlockEntity::new,PEDESTAL).build(null);
+    public static final Block MATRIX = new MatrixBlock(BlockBehaviour.Properties.of());
+    public static final Block PEDESTAL = new PedestalBlock(BlockBehaviour.Properties.of());
+    public static final BlockEntityType<PedestalBlockEntity> PEDESTAL_BE = BlockEntityType.Builder.of(PedestalBlockEntity::new,PEDESTAL).build(null);
 
     public static final Block FOCAL_MANIPULATOR = new FocalManipulatorBlock(
-            FabricBlockSettings.copyOf(Blocks.STONE).nonOpaque()
+            FabricBlockSettings.copyOf(Blocks.STONE).noOcclusion()
     );
     public static final BlockEntityType<FocalManipulatorBlockEntity> FOCAL_MANIPULATOR_BLOCK_ENTITY =
             FabricBlockEntityTypeBuilder.create(FocalManipulatorBlockEntity::new, FOCAL_MANIPULATOR).build();
 
     // Rubico
     public static final Block RUBICO_ROCK = new RubicoBlock(FabricBlockSettings.copyOf(Blocks.NETHERRACK).mapColor(DyeColor.PURPLE));
-    public static final Block RUBICO_SAND = new RubicoBlock(FabricBlockSettings.copyOf(Blocks.SOUL_SAND).mapColor(DyeColor.PURPLE).sounds(BlockSoundGroup.SAND));
+    public static final Block RUBICO_SAND = new RubicoBlock(FabricBlockSettings.copyOf(Blocks.SOUL_SAND).mapColor(DyeColor.PURPLE).sound(SoundType.SAND));
 
     public static void initialize() {
-        Registry.register(Registries.BLOCK, Thaumaturge.identifier("vessel"), VESSEL);
-        Registry.register(Registries.BLOCK_ENTITY_TYPE, Thaumaturge.identifier("vessel"), VESSEL_BLOCK_ENTITY);
+        Registry.register(BuiltInRegistries.BLOCK, Thaumaturge.identifier("vessel"), VESSEL);
+        Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, Thaumaturge.identifier("vessel"), VESSEL_BLOCK_ENTITY);
 
         // Register Aspect Clusters
-        Registry.register(Registries.BLOCK, Thaumaturge.identifier("aer_cluster"), AER_CLUSTER);
-        Registry.register(Registries.BLOCK, Thaumaturge.identifier("aqua_cluster"), AQUA_CLUSTER);
-        Registry.register(Registries.BLOCK, Thaumaturge.identifier("ignis_cluster"), IGNIS_CLUSTER);
-        Registry.register(Registries.BLOCK, Thaumaturge.identifier("terra_cluster"), TERRA_CLUSTER);
-        Registry.register(Registries.BLOCK, Thaumaturge.identifier("ordo_cluster"), ORDO_CLUSTER);
-        Registry.register(Registries.BLOCK, Thaumaturge.identifier("perditio_cluster"), PERDITIO_CLUSTER);
+        Registry.register(BuiltInRegistries.BLOCK, Thaumaturge.identifier("aer_cluster"), AER_CLUSTER);
+        Registry.register(BuiltInRegistries.BLOCK, Thaumaturge.identifier("aqua_cluster"), AQUA_CLUSTER);
+        Registry.register(BuiltInRegistries.BLOCK, Thaumaturge.identifier("ignis_cluster"), IGNIS_CLUSTER);
+        Registry.register(BuiltInRegistries.BLOCK, Thaumaturge.identifier("terra_cluster"), TERRA_CLUSTER);
+        Registry.register(BuiltInRegistries.BLOCK, Thaumaturge.identifier("ordo_cluster"), ORDO_CLUSTER);
+        Registry.register(BuiltInRegistries.BLOCK, Thaumaturge.identifier("perditio_cluster"), PERDITIO_CLUSTER);
 
         // Register Alchemical Blocks
-        Registry.register(Registries.BLOCK, Thaumaturge.identifier("faucet"), FAUCET);
-        Registry.register(Registries.BLOCK_ENTITY_TYPE, Thaumaturge.identifier("faucet"), FAUCET_BLOCK_ENTITY);
-        Registry.register(Registries.BLOCK, Thaumaturge.identifier("jar"), JAR);
-        Registry.register(Registries.BLOCK_ENTITY_TYPE, Thaumaturge.identifier("jar"), JAR_BLOCK_ENTITY);
-        Registry.register(Registries.BLOCK, Thaumaturge.identifier("alchemical_furnace"), ALCHEMICAL_FURNACE);
-        Registry.register(Registries.BLOCK_ENTITY_TYPE, Thaumaturge.identifier("alchemical_furnace"), ALCHEMICAL_FURNACE_BLOCK_ENTITY);
-        Registry.register(Registries.BLOCK,Thaumaturge.identifier("matrix"),MATRIX);
-        Registry.register(Registries.BLOCK,Thaumaturge.identifier("pedestal"),PEDESTAL);
-        Registry.register(Registries.BLOCK_ENTITY_TYPE,Thaumaturge.identifier("pedestal"),PEDESTAL_BE);
+        Registry.register(BuiltInRegistries.BLOCK, Thaumaturge.identifier("faucet"), FAUCET);
+        Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, Thaumaturge.identifier("faucet"), FAUCET_BLOCK_ENTITY);
+        Registry.register(BuiltInRegistries.BLOCK, Thaumaturge.identifier("jar"), JAR);
+        Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, Thaumaturge.identifier("jar"), JAR_BLOCK_ENTITY);
+        Registry.register(BuiltInRegistries.BLOCK, Thaumaturge.identifier("alchemical_furnace"), ALCHEMICAL_FURNACE);
+        Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, Thaumaturge.identifier("alchemical_furnace"), ALCHEMICAL_FURNACE_BLOCK_ENTITY);
+        Registry.register(BuiltInRegistries.BLOCK,Thaumaturge.identifier("matrix"),MATRIX);
+        Registry.register(BuiltInRegistries.BLOCK,Thaumaturge.identifier("pedestal"),PEDESTAL);
+        Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,Thaumaturge.identifier("pedestal"),PEDESTAL_BE);
 
         // Rubico
-        Registry.register(Registries.BLOCK, Thaumaturge.identifier("rubico_rock"), RUBICO_ROCK);
-        Registry.register(Registries.BLOCK, Thaumaturge.identifier("rubico_sand"), RUBICO_SAND);
+        Registry.register(BuiltInRegistries.BLOCK, Thaumaturge.identifier("rubico_rock"), RUBICO_ROCK);
+        Registry.register(BuiltInRegistries.BLOCK, Thaumaturge.identifier("rubico_sand"), RUBICO_SAND);
 
 
-        Registry.register(Registries.BLOCK, Thaumaturge.identifier("focal_manipulator"), FOCAL_MANIPULATOR);
-        Registry.register(Registries.BLOCK_ENTITY_TYPE, Thaumaturge.identifier("focal_manipulator"), FOCAL_MANIPULATOR_BLOCK_ENTITY);
+        Registry.register(BuiltInRegistries.BLOCK, Thaumaturge.identifier("focal_manipulator"), FOCAL_MANIPULATOR);
+        Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, Thaumaturge.identifier("focal_manipulator"), FOCAL_MANIPULATOR_BLOCK_ENTITY);
     }
 }

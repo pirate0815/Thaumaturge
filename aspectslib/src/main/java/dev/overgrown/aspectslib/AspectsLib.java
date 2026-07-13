@@ -24,8 +24,8 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
-import net.minecraft.resource.ResourceType;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.PackType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -36,8 +36,8 @@ public class AspectsLib implements ModInitializer {
 	public static final Gson GSON = new Gson();
 
 	/** Helper for creating namespaced identifiers. */
-	public static Identifier identifier(String path) {
-		return new Identifier(MOD_ID, path);
+	public static ResourceLocation identifier(String path) {
+		return new ResourceLocation(MOD_ID, path);
 	}
 
 	@Override
@@ -89,7 +89,7 @@ public class AspectsLib implements ModInitializer {
 
 		// Data loaders (resource reload listeners)
 		// Aspect definitions must load first; everything else depends on them.
-		ResourceManagerHelper server = ResourceManagerHelper.get(ResourceType.SERVER_DATA);
+		ResourceManagerHelper server = ResourceManagerHelper.get(PackType.SERVER_DATA);
 
 		server.registerReloadListener(new AspectManager());
 		server.registerReloadListener(new UniversalAspectManager());
